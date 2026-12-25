@@ -1,418 +1,146 @@
-import axios from 'axios';
-import Constants from 'expo-constants';
-import * as SecureStore from 'expo-secure-store';
-import { ApiHealthStatus } from '../types';
+import { getStore } from '../database/client';
+import type { Db } from '../database/types';
+import * as customers from '../domain/customers';
+import * as deliveries from '../domain/deliveries';
+import * as expenses from '../domain/expenses';
+import * as inventory from '../domain/inventory';
+import * as materials from '../domain/materials';
+import * as payments from '../domain/payments';
+import * as purchases from '../domain/purchases';
+import * as reports from '../domain/reports';
+import * as sales from '../domain/sales';
+import * as shop from '../domain/shop';
+import { queryClient } from './queryClient';
 
-const getBaseUrl = (): string => {
-  const hostUri = Constants.expoConfig?.hostUri;
-  if (hostUri) {
-    const ip = hostUri.split(':')[0];
-    return `http://${ip}:5000/api`;
-  }
-  return 'http://localhost:5000/api';
-};
+async function read<T>(work: (db: Db) => Promise<T>): Promise<T> {
+  return (await getStore()).read(work);
+}
 
-export const API_BASE_URL = getBaseUrl();
+/** Saves in one transaction, then refreshes every screen that is showing data. */
+async function write<T>(work: (db: Db) => Promise<T>): Promise<T> {
+  const result = await (await getStore()).write(work);
+  void queryClient.invalidateQueries();
+  return result;
+}
 
-export const apiClient = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 10000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
+/** List screens read `response.data` for the rows and `response.meta.pagination` for the count. */
+const page = <T, P>(data: T, pagination: P) => ({ success: true, data, meta: { pagination } });
 
-apiClient.interceptors.request.use(async (config) => {
-  try {
-    const token = await SecureStore.getItemAsync('auth_token');
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-  } catch {}
-  return config;
-});
-
-let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (value?: unknown) => void;
-  reject: (reason?: unknown) => void;
-}> = [];
-
-const processQueue = (error: unknown, token: string | null = null) => {
-  failedQueue.forEach((prom) => {
-    if (error) prom.reject(error);
-    else prom.resolve(token);
-  });
-  failedQueue = [];
-};
-
-apiClient.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
-
-    if (
-      originalRequest.url?.includes('/auth/login') ||
-      originalRequest.url?.includes('/auth/refresh') ||
-      originalRequest.url?.includes('/auth/register')
-    ) {
-      return Promise.reject(error);
-    }
-
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then((token) => {
-            originalRequest.headers.Authorization = `Bearer ${token}`;
-            return apiClient(originalRequest);
-          })
-          .catch((err) => Promise.reject(err));
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      try {
-        const refreshToken = await SecureStore.getItemAsync('refresh_token');
-        if (!refreshToken) throw new Error('No refresh token available');
-
-        const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
-          refreshToken,
-        });
-
-        const { accessToken, refreshToken: newRefreshToken } = response.data.data;
-        await SecureStore.setItemAsync('auth_token', accessToken);
-        await SecureStore.setItemAsync('refresh_token', newRefreshToken);
-
-        apiClient.defaults.headers.common.Authorization = `Bearer ${accessToken}`;
-        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-
-        processQueue(null, accessToken);
-        return apiClient(originalRequest);
-      } catch (refreshError) {
-        processQueue(refreshError, null);
-        await SecureStore.deleteItemAsync('auth_token');
-        await SecureStore.deleteItemAsync('refresh_token');
-        await SecureStore.deleteItemAsync('user_profile');
-        return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
-      }
-    }
-
-    return Promise.reject(error);
-  }
-);
-
+/** The one place screens go for data. Everything is stored on this phone. */
 export const api = {
-  getHealth: async (): Promise<ApiHealthStatus> => {
-    const response = await apiClient.get('/health');
-    return response.data.data;
+  // Shop
+  getShop: () => read(shop.getShop),
+  saveShop: (data: unknown) => write((db) => shop.saveShop(db, data)),
+  setUpShop: (details: unknown, sells: unknown[]) => write((db) => shop.setUpShop(db, details, sells)),
+
+  // Home
+  getDashboardSummary: (filter = 'today', startDate?: string, endDate?: string) =>
+    read((db) => reports.getDashboard(db, filter, startDate, endDate)),
+  getWeekSales: () => read(reports.getWeekSales),
+
+  // Customers and khata
+  getCustomers: async (search?: string, filter = 'all', pageNumber = 1, limit?: number) => {
+    const r = await read((db) => customers.getCustomers(db, { search, filter, page: pageNumber, limit }));
+    return page(r.customers, r.pagination);
   },
-  getDashboardSummary: async (filter = 'today', startDate?: string, endDate?: string) => {
-    const params: Record<string, string> = { filter };
-    if (startDate) params.startDate = startDate;
-    if (endDate) params.endDate = endDate;
-    const response = await apiClient.get('/dashboard/summary', { params });
-    return response.data.data;
+  getCustomerById: (id: string) => read((db) => customers.getCustomerById(db, id)),
+  createCustomer: (data: unknown) => write((db) => customers.createCustomer(db, data)),
+  updateCustomer: (id: string, data: unknown) => write((db) => customers.updateCustomer(db, id, data)),
+  getCustomerLedger: async (id: string, pageNumber = 1, limit?: number) => {
+    const r = await read((db) => customers.getCustomerLedger(db, id, { page: pageNumber, limit }));
+    return page(r.entries, r.pagination);
   },
-  // Customer & Khata APIs
-  getCustomers: async (search?: string, filter = 'all', page = 1, limit = 30) => {
-    const params: Record<string, any> = { filter, page, limit };
-    if (search) params.search = search;
-    const response = await apiClient.get('/customers', { params });
-    return response.data;
-  },
-  getCustomerById: async (id: string) => {
-    const response = await apiClient.get(`/customers/${id}`);
-    return response.data.data;
-  },
-  createCustomer: async (data: any) => {
-    const response = await apiClient.post('/customers', data);
-    return response.data.data;
-  },
-  updateCustomer: async (id: string, data: any) => {
-    const response = await apiClient.put(`/customers/${id}`, data);
-    return response.data.data;
-  },
-  getCustomerLedger: async (id: string, page = 1, limit = 50) => {
-    const response = await apiClient.get(`/customers/${id}/ledger`, {
-      params: { page, limit },
-    });
-    return response.data;
-  },
-  getCustomerSummary: async (id: string) => {
-    const response = await apiClient.get(`/customers/${id}/summary`);
-    return response.data.data;
-  },
-  addCustomerAdjustment: async (id: string, data: any) => {
-    const response = await apiClient.post(`/customers/${id}/adjustment`, data);
-    return response.data.data;
-  },
-  // Material & Category APIs
-  getCategories: async () => {
-    const response = await apiClient.get('/categories');
-    return response.data.data;
-  },
-  createCategory: async (data: { name: string; hindiName?: string; description?: string }) => {
-    const response = await apiClient.post('/categories', data);
-    return response.data.data;
-  },
+  getCustomerSummary: (id: string) => read((db) => customers.getCustomerSummary(db, id)),
+  addCustomerAdjustment: (id: string, data: unknown) => write((db) => customers.addAdjustment(db, id, data)),
+  getOutstandingDues: () => read(customers.getOutstandingDues),
+
+  // Materials
+  getCategories: () => read(materials.getCategories),
+  createCategory: (data: unknown) => write((db) => materials.createCategory(db, data)),
   getMaterials: async (search?: string, category?: string, lowStockOnly?: boolean) => {
-    const params: Record<string, any> = {};
-    if (search) params.search = search;
-    if (category && category !== 'All') params.category = category;
-    if (lowStockOnly) params.lowStockOnly = 'true';
-    const response = await apiClient.get('/materials', { params });
-    return response.data;
+    const r = await read((db) =>
+      materials.getMaterials(db, {
+        search,
+        category: category === 'All' ? undefined : category,
+        lowStockOnly,
+      })
+    );
+    return page(r.materials, r.pagination);
   },
-  getMaterialById: async (id: string) => {
-    const response = await apiClient.get(`/materials/${id}`);
-    return response.data.data;
-  },
-  createMaterial: async (data: any) => {
-    const response = await apiClient.post('/materials', data);
-    return response.data.data;
-  },
-  updateMaterial: async (id: string, data: any) => {
-    const response = await apiClient.put(`/materials/${id}`, data);
-    return response.data.data;
-  },
-  getPriceHistory: async (id: string) => {
-    const response = await apiClient.get(`/materials/${id}/price-history`);
-    return response.data.data;
-  },
-  // Purchase & Supplier APIs
-  getSuppliers: async () => {
-    const response = await apiClient.get('/suppliers');
-    return response.data.data;
-  },
-  createSupplier: async (data: {
-    name: string;
-    companyName?: string;
-    mobile: string;
-    address?: string;
-    notes?: string;
-  }) => {
-    const response = await apiClient.post('/suppliers', data);
-    return response.data.data;
-  },
+  getMaterialById: (id: string) => read((db) => materials.getMaterialById(db, id)),
+  createMaterial: (data: unknown) => write((db) => materials.createMaterial(db, data)),
+  updateMaterial: (id: string, data: unknown) => write((db) => materials.updateMaterial(db, id, data)),
+  addOpeningStock: (data: unknown) => write((db) => materials.addOpeningStock(db, data)),
+  getPriceHistory: (id: string) => read((db) => materials.getPriceHistory(db, id)),
+
+  // Suppliers and purchases
+  getSuppliers: () => read(purchases.getSuppliers),
+  createSupplier: (data: unknown) => write((db) => purchases.createSupplier(db, data)),
   getPurchases: async (search?: string, supplierId?: string) => {
-    const params: Record<string, any> = {};
-    if (search) params.search = search;
-    if (supplierId) params.supplierId = supplierId;
-    const response = await apiClient.get('/purchases', { params });
-    return response.data;
+    const r = await read((db) => purchases.getPurchases(db, { search, supplierId }));
+    return page(r.purchases, r.pagination);
   },
-  getPurchaseById: async (id: string) => {
-    const response = await apiClient.get(`/purchases/${id}`);
-    return response.data.data;
+  getPurchaseById: (id: string) => read((db) => purchases.getPurchaseById(db, id)),
+  createPurchase: (data: unknown) => write((db) => purchases.createPurchase(db, data)),
+
+  // Bills and estimates
+  getSales: async (query?: sales.SaleQuery) => {
+    const r = await read((db) => sales.getSales(db, query));
+    return page({ sales: r.sales, summary: r.summary }, r.pagination);
   },
-  createPurchase: async (data: any) => {
-    const response = await apiClient.post('/purchases', data);
-    return response.data.data;
+  getSaleById: (id: string) => read((db) => sales.getSaleById(db, id)),
+  createSale: (data: unknown) => write((db) => sales.createSale(db, data)),
+  cancelSale: (id: string, reason: string) => write((db) => sales.cancelSale(db, id, reason)),
+  getEstimates: async (query?: Parameters<typeof sales.getEstimates>[1]) => {
+    const r = await read((db) => sales.getEstimates(db, query));
+    return page(r.estimates, r.pagination);
   },
-  // Sales & Invoices APIs
-  getSales: async (params?: {
-    search?: string;
-    customerId?: string;
-    paymentStatus?: string;
-    deliveryStatus?: string;
-    page?: number;
-    limit?: number;
-  }) => {
-    const response = await apiClient.get('/sales', { params });
-    return response.data;
+  getEstimateById: (id: string) => read((db) => sales.getEstimateById(db, id)),
+  createEstimate: (data: unknown) => write((db) => sales.createEstimate(db, data)),
+  convertEstimate: (id: string, data: unknown) => write((db) => sales.convertEstimate(db, id, data)),
+
+  // Payments and cash book
+  createPayment: (data: unknown) => write((db) => payments.createPayment(db, data)),
+  getPayments: async (query?: payments.PaymentQuery) => {
+    const r = await read((db) => payments.getPayments(db, query));
+    return page({ payments: r.payments, summary: r.summary }, r.pagination);
   },
-  getSaleById: async (id: string) => {
-    const response = await apiClient.get(`/sales/${id}`);
-    return response.data.data;
+  getPaymentById: (id: string) => read((db) => payments.getPaymentById(db, id)),
+  getCashBook: (query?: Parameters<typeof payments.getCashBook>[1]) =>
+    read((db) => payments.getCashBook(db, query)),
+
+  // Deliveries
+  getDrivers: () => read(deliveries.getDrivers),
+  createDriver: (data: unknown) => write((db) => deliveries.createDriver(db, data)),
+  getVehicles: () => read(deliveries.getVehicles),
+  createVehicle: (data: unknown) => write((db) => deliveries.createVehicle(db, data)),
+  getDeliveries: async (query?: deliveries.DeliveryQuery) => {
+    const r = await read((db) => deliveries.getDeliveries(db, query));
+    return page(r.deliveries, r.pagination);
   },
-  createSale: async (data: any) => {
-    const response = await apiClient.post('/sales', data);
-    return response.data.data;
+  getDeliveryById: (id: string) => read((db) => deliveries.getDeliveryById(db, id)),
+  markDelivered: (id: string) => write((db) => deliveries.markDelivered(db, id)),
+  createDelivery: (data: unknown) => write((db) => deliveries.createDelivery(db, data)),
+
+  // Expenses
+  getExpenses: async (query?: expenses.ExpenseQuery) => {
+    const r = await read((db) => expenses.getExpenses(db, query));
+    return page({ expenses: r.expenses, summary: r.summary }, r.pagination);
   },
-  cancelSale: async (id: string, reason: string) => {
-    const response = await apiClient.post(`/sales/${id}/cancel`, { reason });
-    return response.data.data;
-  },
-  // Estimates APIs
-  getEstimates: async (params?: { search?: string; status?: string; page?: number; limit?: number }) => {
-    const response = await apiClient.get('/estimates', { params });
-    return response.data;
-  },
-  getEstimateById: async (id: string) => {
-    const response = await apiClient.get(`/estimates/${id}`);
-    return response.data.data;
-  },
-  createEstimate: async (data: any) => {
-    const response = await apiClient.post('/estimates', data);
-    return response.data.data;
-  },
-  convertEstimate: async (id: string, data: any) => {
-    const response = await apiClient.post(`/estimates/${id}/convert`, data);
-    return response.data.data;
-  },
-  // Payments & Cash Book APIs
-  createPayment: async (data: {
-    customerId: string;
-    amount: number;
-    paymentMethod: 'CASH' | 'UPI' | 'BANK' | 'CHEQUE';
-    referenceNumber?: string;
-    relatedSaleId?: string;
-    paymentDate?: string;
-    notes?: string;
-  }) => {
-    const response = await apiClient.post('/payments', data);
-    return response.data.data;
-  },
-  getPayments: async (params?: {
-    search?: string;
-    customerId?: string;
-    paymentMethod?: string;
-    startDate?: string;
-    endDate?: string;
-    page?: number;
-    limit?: number;
-  }) => {
-    const response = await apiClient.get('/payments', { params });
-    return response.data;
-  },
-  getPaymentById: async (id: string) => {
-    const response = await apiClient.get(`/payments/${id}`);
-    return response.data.data;
-  },
-  getCashBook: async (params?: { date?: string; startDate?: string; endDate?: string }) => {
-    const response = await apiClient.get('/accounting/cash-book', { params });
-    return response.data.data;
-  },
-  getOutstandingDues: async () => {
-    const response = await apiClient.get('/accounting/outstanding');
-    return response.data.data;
-  },
-  // Drivers & Vehicles APIs
-  getDrivers: async () => {
-    const response = await apiClient.get('/drivers');
-    return response.data.data;
-  },
-  createDriver: async (data: { name: string; mobile: string; licenseNumber?: string; address?: string }) => {
-    const response = await apiClient.post('/drivers', data);
-    return response.data.data;
-  },
-  getVehicles: async () => {
-    const response = await apiClient.get('/vehicles');
-    return response.data.data;
-  },
-  createVehicle: async (data: { vehicleNumber: string; vehicleType: string; capacity?: string; notes?: string }) => {
-    const response = await apiClient.post('/vehicles', data);
-    return response.data.data;
-  },
-  // Deliveries & Challans APIs
-  getDeliveries: async (params?: { saleId?: string; customerId?: string; status?: string; search?: string; page?: number; limit?: number }) => {
-    const response = await apiClient.get('/deliveries', { params });
-    return response.data;
-  },
-  getDeliveryById: async (id: string) => {
-    const response = await apiClient.get(`/deliveries/${id}`);
-    return response.data.data;
-  },
-  createDelivery: async (data: any) => {
-    const response = await apiClient.post('/deliveries', data);
-    return response.data.data;
-  },
-  // Expenses APIs
-  getExpenses: async (params?: {
-    search?: string;
-    category?: string;
-    paymentMethod?: string;
-    startDate?: string;
-    endDate?: string;
-    page?: number;
-    limit?: number;
-  }) => {
-    const response = await apiClient.get('/expenses', { params });
-    return response.data;
-  },
-  createExpense: async (data: {
-    category: 'TRANSPORT' | 'FUEL' | 'LABOUR' | 'MAINTENANCE' | 'SHOP' | 'MISC';
-    amount: number;
-    paymentMethod: 'CASH' | 'UPI' | 'BANK';
-    paidTo?: string;
-    notes?: string;
-    date?: string;
-  }) => {
-    const response = await apiClient.post('/expenses', data);
-    return response.data.data;
-  },
-  cancelExpense: async (id: string) => {
-    const response = await apiClient.post(`/expenses/${id}/cancel`);
-    return response.data.data;
-  },
-  // Financial Reports APIs
-  getSalesSummaryReport: async (params?: { startDate?: string; endDate?: string }) => {
-    const response = await apiClient.get('/reports/sales-summary', { params });
-    return response.data.data;
-  },
-  getCashFlowReport: async (params?: { startDate?: string; endDate?: string }) => {
-    const response = await apiClient.get('/reports/cash-flow', { params });
-    return response.data.data;
-  },
-  getProfitLossReport: async (params?: { startDate?: string; endDate?: string }) => {
-    const response = await apiClient.get('/reports/profit-loss', { params });
-    return response.data.data;
-  },
-  getStockValuationReport: async () => {
-    const response = await apiClient.get('/reports/stock-valuation');
-    return response.data.data;
-  },
-  // Offline Sync APIs
-  syncBatch: async (operations: any[]) => {
-    const response = await apiClient.post('/sync/batch', { operations });
-    return response.data.data;
-  },
-  pullSyncDelta: async (since?: string) => {
-    const params: Record<string, string> = {};
-    if (since) params.since = since;
-    const response = await apiClient.get('/sync/pull', { params });
-    return response.data.data;
-  },
-  // Inventory APIs
-  getStockOverview: async () => {
-    const response = await apiClient.get('/inventory');
-    return response.data.data;
-  },
+  createExpense: (data: unknown) => write((db) => expenses.createExpense(db, data)),
+  cancelExpense: (id: string) => write((db) => expenses.cancelExpense(db, id)),
+
+  // Reports
+  getSalesSummaryReport: (query?: reports.ReportQuery) => read((db) => reports.getSalesSummary(db, query)),
+  getCashFlowReport: (query?: reports.ReportQuery) => read((db) => reports.getCashFlow(db, query)),
+  getProfitLossReport: (query?: reports.ReportQuery) => read((db) => reports.getProfitLoss(db, query)),
+  getStockValuationReport: () => read(reports.getStockValuation),
+
+  // Stock
+  getStockOverview: () => read(inventory.getStockOverview),
   getStockMovements: async (materialId?: string, movementType?: string) => {
-    const params: Record<string, any> = {};
-    if (materialId) params.materialId = materialId;
-    if (movementType) params.movementType = movementType;
-    const response = await apiClient.get('/inventory/movements', { params });
-    return response.data;
+    const r = await read((db) => inventory.getStockMovements(db, { materialId, movementType }));
+    return page(r.movements, r.pagination);
   },
-  adjustStock: async (data: {
-    materialId: string;
-    type: 'ADD' | 'SUBTRACT' | 'DAMAGE' | 'WASTAGE';
-    quantity: number;
-    reason: string;
-  }) => {
-    const response = await apiClient.post('/inventory/adjustments', data);
-    return response.data.data;
-  },
-  // Auth APIs
-  forgotPassword: async (email: string) => {
-    const response = await apiClient.post('/auth/forgot-password', { email });
-    return response.data;
-  },
-  resetPassword: async (token: string, password: string) => {
-    const response = await apiClient.post('/auth/reset-password', { token, password });
-    return response.data;
-  },
-  changePassword: async (currentPassword: string, newPassword: string) => {
-    const response = await apiClient.post('/auth/change-password', {
-      currentPassword,
-      newPassword,
-    });
-    return response.data;
-  },
+  adjustStock: (data: unknown) => write((db) => inventory.adjustStock(db, data)),
 };

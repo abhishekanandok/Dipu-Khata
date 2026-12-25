@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Text } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,9 +16,12 @@ import { GlassHeader } from '../../components/glass/GlassHeader';
 import { GlassCard } from '../../components/glass/GlassCard';
 import { GlassInput } from '../../components/glass/GlassInput';
 import { GlassButton } from '../../components/glass/GlassButton';
+import { getErrorMessage } from '../../domain/errors';
 import { api } from '../../services/api';
+import { useTr } from '../../i18n/useTr';
 
 export default function AddCustomerScreen() {
+  const tr = useTr();
   const router = useRouter();
 
   const [name, setName] = useState('');
@@ -36,11 +39,11 @@ export default function AddCustomerScreen() {
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      setError('Customer name is required');
+      setError(tr('Customer name is required'));
       return;
     }
     if (!mobile.trim() || mobile.trim().length < 10) {
-      setError('A valid 10-digit mobile number is required');
+      setError(tr('Enter a 10-digit mobile number'));
       return;
     }
 
@@ -63,7 +66,7 @@ export default function AddCustomerScreen() {
       // Navigate directly to new customer's digital Khata
       router.replace(`/customers/${newCustomer.customer._id}` as any);
     } catch (err: any) {
-      setError(err.response?.data?.error?.message || 'Failed to create customer');
+      setError(tr(getErrorMessage(err, 'The customer was not saved')));
     } finally {
       setLoading(false);
     }
@@ -72,13 +75,9 @@ export default function AddCustomerScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title="Add Customer"
-        subtitle="नया ग्राहक खाता जोड़ें"
-        rightAction={
-          <TouchableOpacity onPress={() => router.back()}>
-            <Ionicons name="close" size={24} color={Colors.textPrimary} />
-          </TouchableOpacity>
-        }
+        title={tr('Add customer')}
+        showBack
+        onBackPress={() => router.back()}
       />
 
       <KeyboardAvoidingView
@@ -95,18 +94,18 @@ export default function AddCustomerScreen() {
 
           {/* Personal Details */}
           <GlassCard style={styles.card}>
-            <Text style={styles.cardSectionTitle}>Personal Information (व्यक्तिगत विवरण)</Text>
+            <Text style={styles.cardSectionTitle}>{tr('Customer details')}</Text>
 
             <GlassInput
-              label="Full Name (पूरा नाम) *"
-              placeholder="e.g. Ramesh Kumar"
+              label={tr('Full name *')}
+              placeholder={tr('e.g. Ramesh Kumar')}
               value={name}
               onChangeText={setName}
             />
 
             <GlassInput
-              label="Mobile Number (मोबाइल नंबर) *"
-              placeholder="10-digit phone number"
+              label={tr('Mobile number *')}
+              placeholder={tr('10-digit mobile number')}
               keyboardType="phone-pad"
               maxLength={10}
               value={mobile}
@@ -114,22 +113,22 @@ export default function AddCustomerScreen() {
             />
 
             <GlassInput
-              label="Village / Area (गांव / इलाका)"
-              placeholder="e.g. Kalyanpur"
+              label={tr('Village / area')}
+              placeholder={tr('e.g. Kalyanpur')}
               value={village}
               onChangeText={setVillage}
             />
 
             <GlassInput
-              label="Full Address (पता)"
-              placeholder="House, landmark or site location"
+              label={tr('Full address')}
+              placeholder={tr('House, landmark or site location')}
               value={address}
               onChangeText={setAddress}
             />
 
             <GlassInput
-              label="Notes (टिप्पणी / विवरण)"
-              placeholder="e.g. Contractor for school project"
+              label={tr('Notes')}
+              placeholder={tr('e.g. Contractor for school project')}
               value={notes}
               onChangeText={setNotes}
             />
@@ -137,13 +136,13 @@ export default function AddCustomerScreen() {
 
           {/* Opening Balance Migration Section */}
           <GlassCard variant="highlight" style={styles.card}>
-            <Text style={styles.cardSectionTitle}>Opening Balance (पुरानी बाकी / जमा)</Text>
+            <Text style={styles.cardSectionTitle}>{tr('Opening balance')}</Text>
             <Text style={styles.cardSectionDesc}>
-              Migrate existing handwritten ledger records. An automatic initial ledger entry will be posted.
+              {tr('What is already pending in your old khata book.')}
             </Text>
 
             <GlassInput
-              label="Amount in Rupees (राशि ₹)"
+              label={tr('Amount (₹)')}
               placeholder="0"
               keyboardType="numeric"
               prefix="₹"
@@ -151,7 +150,7 @@ export default function AddCustomerScreen() {
               onChangeText={setOpeningBalance}
             />
 
-            <Text style={styles.balanceTypeLabel}>Balance Type (प्रकार):</Text>
+            <Text style={styles.balanceTypeLabel}>{tr('Balance type:')}</Text>
             <View style={styles.toggleRow}>
               <TouchableOpacity
                 style={[
@@ -171,7 +170,7 @@ export default function AddCustomerScreen() {
                     balanceType === 'RECEIVABLE' && styles.toggleTextActive,
                   ]}
                 >
-                  Lena Hai (बाकी / Due)
+                  {tr('To collect')}
                 </Text>
               </TouchableOpacity>
 
@@ -193,14 +192,14 @@ export default function AddCustomerScreen() {
                     balanceType === 'PAYABLE' && styles.toggleTextActive,
                   ]}
                 >
-                  Dena Hai (जमा / Adv)
+                  {tr('Advance')}
                 </Text>
               </TouchableOpacity>
             </View>
           </GlassCard>
 
           <GlassButton
-            title="Save Customer & Open Khata"
+            title={tr('Save customer')}
             variant="primary"
             size="lg"
             loading={loading}
@@ -227,11 +226,11 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
     gap: 8,
   },
-  errorText: { color: Colors.danger, fontSize: 13, flex: 1 },
+  errorText: { color: Colors.danger, fontSize: 15, flex: 1 },
   card: { padding: Spacing.lg, marginBottom: Spacing.lg },
-  cardSectionTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700', marginBottom: 4 },
-  cardSectionDesc: { color: Colors.textMuted, fontSize: 12, marginBottom: Spacing.md },
-  balanceTypeLabel: { color: Colors.textSecondary, fontSize: 13, fontWeight: '500', marginBottom: 8 },
+  cardSectionTitle: { color: Colors.textPrimary, fontSize: 17, fontWeight: '700', marginBottom: 4 },
+  cardSectionDesc: { color: Colors.textMuted, fontSize: 14, marginBottom: Spacing.md },
+  balanceTypeLabel: { color: Colors.textSecondary, fontSize: 15, fontWeight: '500', marginBottom: 8 },
   toggleRow: { flexDirection: 'row', gap: Spacing.md },
   toggleBtn: {
     flex: 1,
@@ -240,7 +239,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 12,
     borderRadius: BorderRadius.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: Colors.tint,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
     gap: 6,
@@ -253,7 +252,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.success,
     borderColor: Colors.success,
   },
-  toggleText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '600' },
+  toggleText: { color: Colors.textSecondary, fontSize: 15, fontWeight: '600' },
   toggleTextActive: { color: '#FFFFFF' },
   saveBtn: { marginTop: Spacing.sm },
 });

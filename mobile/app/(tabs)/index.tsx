@@ -1,530 +1,401 @@
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  RefreshControl,
-  TouchableOpacity,
-  Platform,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import React, { useRef, useState, type ComponentRef } from 'react';
+import { Linking, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { BlurTargetView } from 'expo-blur';
+import { StatusBar } from 'expo-status-bar';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect, useIsFocused, useRouter, type Href } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
-import { Ionicons } from '@expo/vector-icons';
-import { Colors, Spacing, BorderRadius } from '../../constants/theme';
-import { GlassCard } from '../../components/glass/GlassCard';
-import { GlassHeader } from '../../components/glass/GlassHeader';
-import { AmountDisplay } from '../../components/common/AmountDisplay';
-import { StatusBadge } from '../../components/common/StatusBadge';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { formatCurrency } from '../../components/common/AmountDisplay';
+import { Icon, type IconName } from '../../components/common/Icon';
+import { Logo } from '../../components/common/Logo';
+import { Press } from '../../components/common/Press';
+import { Text } from '../../components/common/Text';
+import { Glass, GlassBackdrop, GlassFill } from '../../components/glass/Glass';
+import { GlassButton } from '../../components/glass/GlassButton';
+import { Sheet } from '../../components/glass/Sheet';
+import { WeekDunes } from '../../components/yard/WeekDunes';
+import { heapTop, lightNow, SCENE, YardScene } from '../../components/yard/YardScene';
+import { heapOf, heapScale, type HeapKey } from '../../constants/materials';
+import { Colors } from '../../constants/theme';
+import { useShop } from '../../hooks/useShop';
+import { useCopy, useLanguage } from '../../i18n/useCopy';
 import { api } from '../../services/api';
-import { useAuthStore } from '../../store/authStore';
 
-type DateFilter = 'today' | 'yesterday' | 'this_week' | 'this_month';
+const PILL = 150;
 
-export default function DashboardScreen() {
+export default function HomeScreen() {
+  const t = useCopy();
+  const hindi = useLanguage() === 'hi';
+  const locale = hindi ? 'hi-IN' : 'en-IN';
   const router = useRouter();
-  const { user } = useAuthStore();
-  const [filter, setFilter] = useState<DateFilter>('today');
+  const shop = useShop();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const backdrop = useRef<ComponentRef<typeof View>>(null);
+  const [light, setLight] = useState(lightNow);
+  const [selected, setSelected] = useState('');
+  const [covered, setCovered] = useState(false);
+  const focused = useIsFocused();
+  const [scrolled, setScrolled] = useState(false);
 
-  const {
-    data: summary,
-    isLoading,
-    refetch,
-    isRefetching,
-  } = useQuery({
-    queryKey: ['dashboardSummary', filter],
-    queryFn: () => api.getDashboardSummary(filter),
-  });
+  const dashboard = useQuery({ queryKey: ['home', 'today'], queryFn: () => api.getDashboardSummary('today') });
+  const week = useQuery({ queryKey: ['home', 'week'], queryFn: api.getWeekSales });
+  const stock = useQuery({ queryKey: ['home', 'materials'], queryFn: () => api.getMaterials() });
+  const dues = useQuery({ queryKey: ['home', 'dues'], queryFn: api.getOutstandingDues });
+  const people = useQuery({ queryKey: ['home', 'people'], queryFn: () => api.getCustomers(undefined, 'all', 1, 1) });
 
-  const filterOptions: Array<{ id: DateFilter; label: string; hindi: string }> = [
-    { id: 'today', label: 'Today', hindi: 'आज' },
-    { id: 'yesterday', label: 'Yesterday', hindi: 'कल' },
-    { id: 'this_week', label: 'This Week', hindi: 'हफ्ता' },
-    { id: 'this_month', label: 'This Month', hindi: 'महीना' },
-  ];
+  // The day may have changed, and so has the light, since the screen was last in front.
+  const refresh = useRef(() => {});
+  refresh.current = () => {
+    setLight(lightNow());
+    for (const query of [dashboard, week, dues]) void query.refetch();
+  };
+  useFocusEffect(React.useCallback(() => refresh.current(), []));
+
+  const k = width / SCENE.width;
+  const materials: any[] = stock.data?.data ?? [];
+  const data = dashboard.data;
+  const material = materials.find((m) => m._id === selected) ?? materials[0];
+  const heap = material ? heapOf(material) : undefined;
+
+  // Several materials can share a picture (fine and coarse balu): their stock makes one heap.
+  const totals: Partial<Record<HeapKey, number>> = {};
+  for (const m of materials) {
+    const kind = heapOf(m);
+    if (kind) totals[kind.key] = (totals[kind.key] ?? 0) + Math.max(0, m.currentStock);
+  }
+  const heaps: Partial<Record<HeapKey, number>> = {};
+  for (const m of materials) {
+    const kind = heapOf(m);
+    if (kind) heaps[kind.key] = heapScale(totals[kind.key]!, kind.half);
+  }
+
+  const hasStock = materials.some((m) => m.currentStock > 0);
+  const hasCustomers = (people.data?.data.length ?? 0) > 0;
+  const hasEntries = (data?.recentTransactions.length ?? 0) > 0;
+  const firstDay = !!data && !hasStock && !hasCustomers && !hasEntries;
+
+  const ink = light === 'dawn' ? Colors.textPrimary : '#FFFFFF';
+  const sheetTop = (firstDay ? 360 : 454) * k;
+  const top = material ? heapTop(heap?.key ?? 'gitti', heap ? heaps[heap.key] ?? 0 : 0) : null;
+  const unitName = (m: any) => (m.defaultUnit === 'BAG' ? t.bags : t.units[m.defaultUnit] ?? m.defaultUnit);
+  const materialName = (m: any) => (hindi && m.hindiName) || m.name;
+  const go = (href: Href) => () => router.push(href);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <GlassHeader
-        title="GittiBalu Depo"
-        subtitle={`गिट्टी बालू डिपो • नमस्ते, ${user?.name || 'व्यापारी'}`}
-        rightAction={
-          <TouchableOpacity
-            style={styles.headerBtn}
-            onPress={() => refetch()}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons
-              name={isRefetching ? 'sync' : 'refresh'}
-              size={18}
-              color={Colors.primaryLight}
+    <GlassBackdrop value={backdrop}>
+      <View style={styles.screen}>
+        {focused && <StatusBar style={light === 'dawn' && !covered ? 'dark' : 'light'} />}
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
+          scrollEventThrottle={32}
+          onScroll={(e) => {
+            const { y } = e.nativeEvent.contentOffset;
+            setScrolled(y > 8);
+            setCovered(y > sheetTop - insets.top);
+          }}
+          overScrollMode="never"
+        >
+          <BlurTargetView ref={backdrop} style={[styles.scene, { height: SCENE.height * k }]}>
+            <YardScene width={width} light={light} heaps={heaps} top={firstDay ? -70 : 0} />
+            <LinearGradient
+              colors={light === 'dawn' ? ['rgba(214,238,242,0.6)', 'rgba(214,238,242,0)'] : ['rgba(2,40,52,0.74)', 'rgba(2,40,52,0)']}
+              style={styles.sky}
             />
-          </TouchableOpacity>
-        }
-      />
+          </BlurTargetView>
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={() => {
-              refetch();
-            }}
-            tintColor={Colors.primaryLight}
+          <View style={{ height: sheetTop, paddingTop: insets.top + 10 }}>
+            <View style={styles.header}>
+              <Logo size={40} flat={ink} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.shop, { color: ink }]} numberOfLines={1}>{shop?.name}</Text>
+                <Text style={[styles.date, { color: ink }]}>
+                  {new Date().toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })}
+                </Text>
+              </View>
+            </View>
+            {firstDay ? (
+              <View style={styles.hero}>
+                <Text style={[styles.ready, { color: ink }]} accessibilityRole="header">{t.yardReady}</Text>
+                <Text style={[styles.heroSub, { color: ink }]}>{t.yardReadySub}</Text>
+              </View>
+            ) : (
+              data && (
+                <Press onPress={go('/accounting/outstanding')} style={styles.hero}>
+                  <Text style={[styles.heroLabel, { color: ink }]}>{t.toCollect}</Text>
+                  <Text style={[styles.amount, { color: ink }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}>
+                    {formatCurrency(data.outstanding.totalReceivable)}
+                  </Text>
+                  <Text style={[styles.heroSub, { color: ink }]}>{t.fromCustomers(data.outstanding.customersWithDuesCount)}</Text>
+                </Press>
+              )
+            )}
+            {!firstDay && top && (
+              <Pill
+                x={Math.min(Math.max(top.x * k, PILL / 2 + 10), width - PILL / 2 - 14) - PILL / 2}
+                y={top.y * k - 56}
+                text={`${material.currentStock.toLocaleString('en-IN')} ${unitName(material)}`}
+                low={material.currentStock <= material.minimumStockAlert ? t.low : ''}
+              />
+            )}
+          </View>
+
+          <Sheet style={{ minHeight: 500, paddingTop: 14 }}>
+            {!firstDay && materials.length > 0 && (
+              <Picker
+                items={materials.map((m) => ({ id: m._id, label: materialName(m) }))}
+                selected={material._id}
+                onSelect={setSelected}
+                width={width - 28}
+              />
+            )}
+            <View style={styles.actions}>
+              <GlassButton title={t.newBill} size="lg" onPress={go('/sales/new')} icon={<Icon name="bill" size={24} color={Colors.onGold} weight={2} />} style={styles.bill} />
+              <GlassButton title={t.receive} variant="glass" size="lg" onPress={go('/payments/receive')} icon={<Icon name="rupee" size={21} color="#FFFFFF" weight={2} />} style={styles.pay} />
+            </View>
+            <View style={styles.shortcuts}>
+              <Shortcut icon="estimate" label={t.estimate} onPress={go('/estimates/new')} />
+              <Shortcut icon="truck" label={t.challan} onPress={go('/deliveries/new')} />
+              <Shortcut icon="stock" label={t.addStock} onPress={go('/purchases/add')} />
+              <Shortcut icon="expense" label={t.expense} onPress={go('/expenses')} />
+            </View>
+
+            {data && !hasEntries && (
+              <Card>
+                <Step icon="stock" done={hasStock} doneLabel={t.done} text={t.steps[0]} onPress={go('/inventory/opening')} first />
+                <Step icon="book" done={hasCustomers} doneLabel={t.done} text={t.steps[1]} onPress={go('/customers/add')} />
+                <Step icon="bill" done={false} doneLabel={t.done} text={t.steps[2]} onPress={go('/sales/new')} />
+              </Card>
+            )}
+
+            {data && !firstDay && (
+              <Card>
+                <View style={styles.pair}>
+                  <Figure label={t.salesToday} paise={data.sales.totalSales} />
+                  <Figure label={t.receivedToday} paise={data.collections.totalCollections} />
+                </View>
+                {week.data && <WeekDunes days={week.data} label={t.week} locale={locale} />}
+              </Card>
+            )}
+
+            {!!dues.data?.customers.length && (
+              <Card>
+                <View style={styles.cardHead}>
+                  <Text style={styles.cardTitle} accessibilityRole="header">{t.toCollect}</Text>
+                  <Press onPress={go('/accounting/outstanding')} style={styles.seeAll}>
+                    <Text style={styles.link}>{t.seeAll}</Text>
+                  </Press>
+                </View>
+                {dues.data.customers.slice(0, 3).map((c, i) => (
+                  <View key={c._id} style={[styles.row, i > 0 && styles.line]}>
+                    <Press onPress={go(`/customers/${c._id}`)} style={styles.rowMain}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.name} numberOfLines={1}>{c.name}</Text>
+                        <Text style={styles.detail} numberOfLines={1}>{[c.village, t.days(c.ageDays)].filter(Boolean).join(', ')}</Text>
+                      </View>
+                      <Text style={styles.money}>{formatCurrency(c.currentBalance)}</Text>
+                    </Press>
+                    <Press
+                      accessibilityLabel={`${t.call}: ${c.name}`}
+                      onPress={() => Linking.openURL(`tel:${c.mobile}`).catch(() => {})}
+                      style={styles.call}
+                    >
+                      <Icon name="call" size={21} color={Colors.primary} weight={2} />
+                    </Press>
+                  </View>
+                ))}
+              </Card>
+            )}
+
+            {hasEntries && (
+              <Card>
+                <Text style={[styles.cardTitle, { marginBottom: 4 }]} accessibilityRole="header">{t.latest}</Text>
+                {data!.recentTransactions.slice(0, 5).map((r: any, i: number) => {
+                  const sale = r.type === 'SALE';
+                  const body = (
+                    <>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.name} numberOfLines={1}>{r.customerName}</Text>
+                        <Text style={styles.detail}>{sale ? `${t.bill} ${r.number}` : `${t.payment}, ${t.methods[r.method] ?? r.method}`}</Text>
+                      </View>
+                      <Text style={[styles.money, !sale && { color: Colors.success }]}>
+                        {sale ? '' : '+ '}{formatCurrency(r.amount)}
+                      </Text>
+                    </>
+                  );
+                  const rowStyle = [styles.row, styles.rowMain, i > 0 && styles.line];
+                  return sale ? (
+                    <Press key={r.id} onPress={go(`/sales/${r.id}`)} style={rowStyle}>{body}</Press>
+                  ) : (
+                    <View key={r.id} style={rowStyle}>{body}</View>
+                  );
+                })}
+              </Card>
+            )}
+          </Sheet>
+        </ScrollView>
+        {/* Keeps the clock and battery readable over what scrolls under them. */}
+        {scrolled && (
+          <LinearGradient
+            pointerEvents="none"
+            colors={covered ? ['#05404E', 'rgba(5,64,78,0)'] : light === 'dawn' ? ['#BFDDE3', 'rgba(191,221,227,0)'] : ['#0B3A48', 'rgba(11,58,72,0)']}
+            locations={[0.6, 1]}
+            style={[styles.statusShade, { height: insets.top + 16 }]}
           />
-        }
-      >
-        {/* Date Filter Pills */}
-        <View style={styles.filterContainer}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
-            {filterOptions.map((opt) => {
-              const active = filter === opt.id;
-              return (
-                <TouchableOpacity
-                  key={opt.id}
-                  style={[styles.filterPill, active && styles.filterPillActive]}
-                  onPress={() => setFilter(opt.id)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.filterText, active && styles.filterTextActive]}>
-                    {opt.label} <Text style={styles.filterHindiText}>({opt.hindi})</Text>
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        {/* Primary Financial Overview Cards */}
-        <View style={styles.gridRow}>
-          {/* Card 1: Sales */}
-          <GlassCard variant="highlight" style={styles.metricCard}>
-            <View style={styles.metricHeader}>
-              <Text style={styles.metricLabel}>Total Sales (कुल बिक्री)</Text>
-              <Ionicons name="cart-outline" size={18} color={Colors.primaryLight} />
-            </View>
-            <AmountDisplay
-              amountInPaise={summary?.sales?.totalSales || 0}
-              size="lg"
-              color={Colors.textPrimary}
-            />
-            <View style={styles.metricSubRow}>
-              <Text style={styles.metricSub}>
-                {summary?.sales?.salesCount || 0} Bills • Credit:
-              </Text>
-              <AmountDisplay
-                amountInPaise={summary?.sales?.creditSales || 0}
-                size="sm"
-                color={Colors.danger}
-              />
-            </View>
-          </GlassCard>
-
-          {/* Card 2: Cash & Collections */}
-          <GlassCard style={styles.metricCard}>
-            <View style={styles.metricHeader}>
-              <Text style={styles.metricLabel}>Collections (जमा वसूली)</Text>
-              <Ionicons name="wallet-outline" size={18} color={Colors.success} />
-            </View>
-            <AmountDisplay
-              amountInPaise={summary?.collections?.totalCollections || 0}
-              size="lg"
-              color={Colors.success}
-            />
-            <View style={styles.metricSubRow}>
-              <Text style={styles.metricSub}>
-                Cash: ₹{((summary?.collections?.cashAmount || 0) / 100).toLocaleString('en-IN')}
-              </Text>
-              <Text style={styles.metricSub}>
-                UPI: ₹{((summary?.collections?.upiAmount || 0) / 100).toLocaleString('en-IN')}
-              </Text>
-            </View>
-          </GlassCard>
-        </View>
-
-        <View style={styles.gridRow}>
-          {/* Card 3: Market Outstanding */}
-          <GlassCard style={styles.metricCard}>
-            <View style={styles.metricHeader}>
-              <Text style={styles.metricLabel}>Market Dues (बाज़ार उधारी)</Text>
-              <Ionicons name="alert-circle-outline" size={18} color={Colors.danger} />
-            </View>
-            <AmountDisplay
-              amountInPaise={summary?.outstanding?.totalReceivable || 0}
-              size="lg"
-              color={Colors.danger}
-            />
-            <Text style={styles.metricSub}>
-              {summary?.outstanding?.customersWithDuesCount || 0} Customers with dues
-            </Text>
-          </GlassCard>
-
-          {/* Card 4: Inventory Asset Value */}
-          <GlassCard style={styles.metricCard}>
-            <View style={styles.metricHeader}>
-              <Text style={styles.metricLabel}>Stock Value (स्टॉक मूल्य)</Text>
-              <Ionicons name="cube-outline" size={18} color={Colors.info} />
-            </View>
-            <AmountDisplay
-              amountInPaise={summary?.inventory?.totalAssetValue || 0}
-              size="lg"
-              color={Colors.textPrimary}
-            />
-            <View style={styles.metricSubRow}>
-              <Text style={styles.metricSub}>Low Stock:</Text>
-              <StatusBadge
-                label={`${summary?.inventory?.lowStockCount || 0} items`}
-                variant={summary?.inventory?.lowStockCount ? 'warning' : 'success'}
-              />
-            </View>
-          </GlassCard>
-        </View>
-
-        {/* Quick Actions (Floating Grid) */}
-        <Text style={styles.sectionHeading}>Quick Actions (त्वरित कार्य)</Text>
-        <View style={styles.quickActionGrid}>
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            onPress={() => router.push('/sales/new')}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.quickIconCircle, { backgroundColor: 'rgba(13, 148, 136, 0.2)' }]}>
-              <Ionicons name="add-circle" size={24} color={Colors.primaryLight} />
-            </View>
-            <Text style={styles.quickActionTitle}>New Sale</Text>
-            <Text style={styles.quickActionHindi}>बिक्री</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            onPress={() => router.push('/customers/add')}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.quickIconCircle, { backgroundColor: 'rgba(59, 130, 246, 0.2)' }]}>
-              <Ionicons name="person-add" size={22} color={Colors.info} />
-            </View>
-            <Text style={styles.quickActionTitle}>Add Customer</Text>
-            <Text style={styles.quickActionHindi}>नया ग्राहक</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            onPress={() => router.push('/payments/receive')}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.quickIconCircle, { backgroundColor: 'rgba(16, 185, 129, 0.2)' }]}>
-              <Ionicons name="cash" size={22} color={Colors.success} />
-            </View>
-            <Text style={styles.quickActionTitle}>Receive Payment</Text>
-            <Text style={styles.quickActionHindi}>जमा लें</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            onPress={() => router.push('/estimates')}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.quickIconCircle, { backgroundColor: 'rgba(245, 158, 11, 0.2)' }]}>
-              <Ionicons name="document-text" size={22} color={Colors.warning} />
-            </View>
-            <Text style={styles.quickActionTitle}>Estimate</Text>
-            <Text style={styles.quickActionHindi}>एस्टीमेट</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            onPress={() => router.push('/purchases/add')}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.quickIconCircle, { backgroundColor: 'rgba(168, 85, 247, 0.2)' }]}>
-              <Ionicons name="cube" size={22} color="#A855F7" />
-            </View>
-            <Text style={styles.quickActionTitle}>Add Stock</Text>
-            <Text style={styles.quickActionHindi}>माल आवक</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            onPress={() => router.push('/deliveries/new')}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.quickIconCircle, { backgroundColor: 'rgba(239, 68, 68, 0.2)' }]}>
-              <Ionicons name="newspaper" size={22} color={Colors.danger} />
-            </View>
-            <Text style={styles.quickActionTitle}>New Chalan</Text>
-            <Text style={styles.quickActionHindi}>चालान बनाएं</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Low Stock Alert Section (If Any) */}
-        {summary?.inventory?.lowStockMaterials && summary.inventory.lowStockMaterials.length > 0 && (
-          <GlassCard variant="danger" style={styles.alertCard}>
-            <View style={styles.alertHeader}>
-              <Ionicons name="warning" size={18} color={Colors.danger} />
-              <Text style={styles.alertTitle}>Low Stock Notice (स्टॉक अलर्ट)</Text>
-            </View>
-            {summary.inventory.lowStockMaterials.map((item: any) => (
-              <View key={item.id} style={styles.alertItemRow}>
-                <Text style={styles.alertItemName}>
-                  {item.name} {item.hindiName ? `(${item.hindiName})` : ''}
-                </Text>
-                <Text style={styles.alertItemStock}>
-                  {item.currentStock} {item.unit} left (Min: {item.minAlert})
-                </Text>
-              </View>
-            ))}
-          </GlassCard>
         )}
-
-        {/* Recent Transactions Feed */}
-        <Text style={styles.sectionHeading}>Recent Transactions (हाल की प्रविष्टियां)</Text>
-        <GlassCard style={styles.transactionsCard}>
-          {summary?.recentTransactions && summary.recentTransactions.length > 0 ? (
-            summary.recentTransactions.map((tx: any, idx: number) => (
-              <View
-                key={tx.id}
-                style={[styles.txRow, idx > 0 && styles.txRowDivider]}
-              >
-                <View style={styles.txIcon}>
-                  <Ionicons
-                    name={tx.type === 'SALE' ? 'receipt-outline' : 'cash-outline'}
-                    size={20}
-                    color={tx.type === 'SALE' ? Colors.primaryLight : Colors.success}
-                  />
-                </View>
-                <View style={styles.txDetails}>
-                  <Text style={styles.txTitle}>{tx.title}</Text>
-                  <Text style={styles.txDesc}>{tx.description}</Text>
-                </View>
-                <View style={styles.txAmountCol}>
-                  <AmountDisplay
-                    amountInPaise={tx.amount}
-                    color={tx.type === 'SALE' ? Colors.textPrimary : Colors.success}
-                    size="md"
-                  />
-                  <Text style={styles.txDate}>
-                    {new Date(tx.date).toLocaleDateString('en-IN', {
-                      day: '2-digit',
-                      month: 'short',
-                    })}
-                  </Text>
-                </View>
-              </View>
-            ))
-          ) : (
-            <View style={styles.emptyFeed}>
-              <Ionicons name="file-tray-outline" size={32} color={Colors.textMuted} />
-              <Text style={styles.emptyText}>No transactions recorded for this period</Text>
-            </View>
-          )}
-        </GlassCard>
-      </ScrollView>
-    </SafeAreaView>
+      </View>
+    </GlassBackdrop>
   );
 }
 
+const GLIDE = { duration: 180 };
+
+/** How much is in the chosen heap; it glides from heap to heap. */
+const Pill = ({ x, y, text, low }: { x: number; y: number; text: string; low: string }) => {
+  const left = useSharedValue(x);
+  const top = useSharedValue(y);
+  React.useEffect(() => {
+    left.value = withTiming(x, GLIDE);
+    top.value = withTiming(y, GLIDE);
+  }, [x, y, left, top]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: left.value }, { translateY: top.value }] }));
+  return (
+    <Animated.View style={[styles.pillPlace, style]} pointerEvents="none">
+      <Glass tone="dark" radius={21} blur style={styles.pill} accessible accessibilityLiveRegion="polite">
+        <Text style={styles.pillText} numberOfLines={1} adjustsFontSizeToFit>{text}</Text>
+        {!!low && (
+          <View style={styles.low}>
+            <Text style={styles.lowText}>{low}</Text>
+          </View>
+        )}
+      </Glass>
+    </Animated.View>
+  );
+};
+
+interface PickerProps {
+  items: { id: string; label: string }[];
+  selected: string;
+  onSelect: (id: string) => void;
+  width: number;
+}
+
+const Picker = ({ items, selected, onSelect, width }: PickerProps) => {
+  // Four fit across; with more, the next one peeks out to show that the row scrolls.
+  const slot = (width - 10) / (items.length > 4 ? 4.4 : Math.max(2, items.length));
+  const index = Math.max(0, items.findIndex((m) => m.id === selected));
+  const x = useSharedValue(index * slot);
+  React.useEffect(() => {
+    x.value = withTiming(index * slot, GLIDE);
+  }, [index, slot, x]);
+  const lens = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  return (
+    <Glass tone="dark" radius={29} style={styles.picker}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pickerClip} contentContainerStyle={{ padding: 4, paddingHorizontal: 5 }}>
+        <Animated.View style={[styles.lens, { width: slot }, lens]}>
+          <GlassFill tone="clear" radius={25} />
+        </Animated.View>
+        {items.map((m) => (
+          <Press
+            key={m.id}
+            once={false}
+            accessibilityState={{ selected: m.id === selected }}
+            onPress={() => onSelect(m.id)}
+            style={[styles.pick, { width: slot }]}
+          >
+            <Text style={styles.pickText} numberOfLines={1}>{m.label}</Text>
+          </Press>
+        ))}
+      </ScrollView>
+    </Glass>
+  );
+};
+
+const Shortcut = ({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) => (
+  <Press onPress={onPress} accessibilityLabel={label} style={styles.shortcut}>
+    <Glass tone="dark" radius={28} style={styles.shortcutIcon}>
+      <Icon name={icon} size={25} color="#FFFFFF" />
+    </Glass>
+    <Text style={styles.shortcutText} numberOfLines={1}>{label}</Text>
+  </Press>
+);
+
+const Card = ({ children }: { children: React.ReactNode }) => (
+  <Glass tone="light" radius={30} style={styles.card}>{children}</Glass>
+);
+
+const Figure = ({ label, paise }: { label: string; paise: number }) => (
+  <View style={{ flex: 1 }}>
+    <Text style={{ fontSize: 17, fontWeight: '500' }}>{label}</Text>
+    <Text style={styles.figure} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(paise)}</Text>
+  </View>
+);
+
+interface StepProps {
+  icon: IconName;
+  text: string[];
+  done: boolean;
+  doneLabel: string;
+  onPress: () => void;
+  first?: boolean;
+}
+
+const Step = ({ icon, text, done, doneLabel, onPress, first }: StepProps) => (
+  <Press onPress={onPress} accessibilityLabel={done ? `${text[0]}, ${doneLabel}` : text[0]} style={[styles.row, styles.rowMain, !first && styles.line]}>
+    <Icon name={icon} size={26} color={Colors.primary} />
+    <View style={{ flex: 1 }}>
+      <Text style={styles.name}>{text[0]}</Text>
+      <Text style={styles.detail}>{done ? doneLabel : text[1]}</Text>
+    </View>
+    <Icon name={done ? 'check' : 'next'} size={done ? 24 : 18} color={done ? Colors.success : Colors.textPrimary} weight={done ? 2.6 : 1.8} />
+  </Press>
+);
+
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  scrollContent: {
-    padding: Spacing.lg,
-    paddingBottom: 90, // Clearance for bottom tabs
-  },
-  headerBtn: {
-    padding: 6,
-    borderRadius: BorderRadius.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  filterContainer: {
-    marginBottom: Spacing.md,
-  },
-  filterScroll: {
-    gap: Spacing.sm,
-  },
-  filterPill: {
-    paddingVertical: 7,
-    paddingHorizontal: 14,
-    borderRadius: BorderRadius.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
-  },
-  filterPillActive: {
-    backgroundColor: Colors.primaryGlass,
-    borderColor: Colors.primaryLight,
-  },
-  filterText: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  filterTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  filterHindiText: {
-    fontSize: 11,
-    opacity: 0.8,
-  },
-  gridRow: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-    marginBottom: Spacing.md,
-  },
-  metricCard: {
-    flex: 1,
-    padding: 14,
-  },
-  metricHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  metricLabel: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  metricSubRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 6,
-  },
-  metricSub: {
-    color: Colors.textMuted,
-    fontSize: 11,
-  },
-  sectionHeading: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: Spacing.md,
-    marginBottom: Spacing.sm,
-  },
-  quickActionGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-    marginBottom: Spacing.lg,
-  },
-  quickActionBtn: {
-    width: '31%',
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-  },
-  quickIconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: BorderRadius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
-  },
-  quickActionTitle: {
-    color: Colors.textPrimary,
-    fontSize: 12,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  quickActionHindi: {
-    color: Colors.textMuted,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  alertCard: {
-    marginBottom: Spacing.lg,
-    padding: Spacing.md,
-  },
-  alertHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
-  },
-  alertTitle: {
-    color: Colors.danger,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  alertItemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 4,
-  },
-  alertItemName: {
-    color: Colors.textPrimary,
-    fontSize: 13,
-  },
-  alertItemStock: {
-    color: Colors.danger,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  transactionsCard: {
-    padding: 0,
-    overflow: 'hidden',
-    marginBottom: Spacing.lg,
-  },
-  txRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-  },
-  txRowDivider: {
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  txIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: BorderRadius.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  txDetails: {
-    flex: 1,
-  },
-  txTitle: {
-    color: Colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  txDesc: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  txAmountCol: {
-    alignItems: 'flex-end',
-  },
-  txDate: {
-    color: Colors.textMuted,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  emptyFeed: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 32,
-    gap: 8,
-  },
-  emptyText: {
-    color: Colors.textMuted,
-    fontSize: 13,
-  },
+  screen: { flex: 1, backgroundColor: Colors.deep },
+  scene: { position: 'absolute', left: 0, right: 0, top: 0, overflow: 'hidden' },
+  statusShade: { position: 'absolute', left: 0, right: 0, top: 0 },
+  sky: { position: 'absolute', left: 0, right: 0, top: 0, height: 260 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20 },
+  shop: { fontSize: 20, lineHeight: 26, fontWeight: '600' },
+  date: { fontSize: 16, lineHeight: 21, fontWeight: '500' },
+  hero: { paddingHorizontal: 24, paddingTop: 12, alignSelf: 'flex-start', maxWidth: '100%' },
+  heroLabel: { fontSize: 19, lineHeight: 25, fontWeight: '600' },
+  amount: { fontSize: 60, lineHeight: 68, fontWeight: '600', letterSpacing: -2 },
+  heroSub: { fontSize: 18, lineHeight: 25, fontWeight: '500' },
+  ready: { fontSize: 36, lineHeight: 46, fontWeight: '600', letterSpacing: -0.6 },
+  pillPlace: { position: 'absolute', left: 0, top: 0 },
+  pill: { width: PILL, height: 42, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  pillText: { color: '#FFFFFF', fontSize: 18, lineHeight: 25, fontWeight: '600' },
+  low: { position: 'absolute', right: -8, top: -14, height: 24, borderRadius: 12, paddingHorizontal: 9, justifyContent: 'center', backgroundColor: '#C4231A' },
+  lowText: { color: '#FFFFFF', fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  picker: { height: 58, marginHorizontal: 14, marginBottom: 12 },
+  pickerClip: { borderRadius: 29 },
+  lens: { position: 'absolute', left: 5, top: 4, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.12)' },
+  pick: { height: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  pickText: { color: '#FFFFFF', fontSize: 18, fontWeight: '600' },
+  actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 14 },
+  bill: { flex: 0.7, paddingHorizontal: 10 },
+  pay: { flex: 1, paddingHorizontal: 8 },
+  shortcuts: { flexDirection: 'row', paddingHorizontal: 14, marginTop: 14, marginBottom: 6 },
+  shortcut: { flex: 1, alignItems: 'center', gap: 6 },
+  shortcutIcon: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
+  shortcutText: { color: '#FFFFFF', fontSize: 16, lineHeight: 21, fontWeight: '600' },
+  card: { marginHorizontal: 14, marginTop: 12, paddingHorizontal: 18, paddingVertical: 12 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cardTitle: { fontSize: 21, lineHeight: 28, fontWeight: '600' },
+  seeAll: { height: 44, justifyContent: 'center', paddingLeft: 20 },
+  link: { color: Colors.primary, fontSize: 17, fontWeight: '600' },
+  pair: { flexDirection: 'row', gap: 12, marginBottom: 10 },
+  figure: { fontSize: 32, lineHeight: 40, fontWeight: '700', letterSpacing: -0.6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 62 },
+  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 62 },
+  line: { borderTopWidth: 1, borderTopColor: 'rgba(7,38,47,0.16)' },
+  name: { fontSize: 18, lineHeight: 24, fontWeight: '600' },
+  detail: { fontSize: 16, lineHeight: 21 },
+  money: { fontSize: 19, fontWeight: '600' },
+  call: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(7,80,95,0.12)' },
 });

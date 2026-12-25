@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -9,6 +8,7 @@ import {
   ActivityIndicator,
   Modal,
 } from 'react-native';
+import { Text } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -20,9 +20,12 @@ import { GlassInput } from '../../components/glass/GlassInput';
 import { GlassButton } from '../../components/glass/GlassButton';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { formatCurrency } from '../../components/common/AmountDisplay';
+import { getErrorMessage } from '../../domain/errors';
 import { api } from '../../services/api';
+import { useTr } from '../../i18n/useTr';
 
 export default function MaterialDetailScreen() {
+  const tr = useTr();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
@@ -75,7 +78,7 @@ export default function MaterialDetailScreen() {
     const buy = parseFloat(newPurchaseRate) || 0;
 
     if (sell <= 0 || buy <= 0) {
-      setUpdateError('Rates must be greater than zero');
+      setUpdateError(tr('Rates must be more than zero'));
       return;
     }
 
@@ -91,7 +94,7 @@ export default function MaterialDetailScreen() {
       setModalVisible(false);
       await onRefresh();
     } catch (err: any) {
-      setUpdateError(err.response?.data?.error?.message || 'Failed to update rates');
+      setUpdateError(tr(getErrorMessage(err, 'The rates were not saved')));
     } finally {
       setUpdating(false);
     }
@@ -100,7 +103,7 @@ export default function MaterialDetailScreen() {
   if (materialLoading || historyLoading) {
     return (
       <SafeAreaView style={styles.safeArea}>
-        <GlassHeader title="Material Detail" subtitle="Loading..." />
+        <GlassHeader title={tr('Material')} />
         <View style={styles.centerLoading}>
           <ActivityIndicator size="large" color={Colors.primaryLight} />
         </View>
@@ -113,13 +116,10 @@ export default function MaterialDetailScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title={material?.name || 'Material Detail'}
-        subtitle={`${material?.categoryName} • ${material?.defaultUnit}`}
-        rightAction={
-          <TouchableOpacity onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={24} color={Colors.textPrimary} />
-          </TouchableOpacity>
-        }
+        title={tr.material(material) || tr('Material')}
+        subtitle={`${tr(material?.categoryName)} • ${tr(material?.defaultUnit)}`}
+        showBack
+        onBackPress={() => router.back()}
       />
 
       <ScrollView
@@ -141,12 +141,12 @@ export default function MaterialDetailScreen() {
                 <Text style={styles.hindiSubtitle}>{material?.hindiName}</Text>
               )}
               <View style={styles.badgesRow}>
-                <StatusBadge label={material?.categoryName} variant="info" />
+                <StatusBadge label={tr(material?.categoryName)} variant="info" />
                 {material?.brand && (
-                  <StatusBadge label={`Brand: ${material.brand}`} variant="neutral" />
+                  <StatusBadge label={material.brand} variant="neutral" />
                 )}
                 {material?.sku && (
-                  <StatusBadge label={`SKU: ${material.sku}`} variant="neutral" />
+                  <StatusBadge label={`${tr('Item code')}: ${material.sku}`} variant="neutral" />
                 )}
               </View>
             </View>
@@ -157,20 +157,20 @@ export default function MaterialDetailScreen() {
         <View style={styles.gridRow}>
           {/* Selling Rate Card */}
           <GlassCard style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Selling Rate (बिक्री दर)</Text>
+            <Text style={styles.metricLabel}>{tr('Selling rate')}</Text>
             <Text style={styles.sellingRateValue}>
               {formatCurrency(material?.sellingRate || 0)}
             </Text>
-            <Text style={styles.metricUnit}>per {material?.defaultUnit}</Text>
+            <Text style={styles.metricUnit}>{tr('per')} {tr(material?.defaultUnit)}</Text>
           </GlassCard>
 
           {/* Purchase Rate Card */}
           <GlassCard style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Purchase Rate (खरीद दर)</Text>
+            <Text style={styles.metricLabel}>{tr('Buying rate')}</Text>
             <Text style={styles.purchaseRateValue}>
               {formatCurrency(material?.purchaseRate || 0)}
             </Text>
-            <Text style={styles.metricUnit}>per {material?.defaultUnit}</Text>
+            <Text style={styles.metricUnit}>{tr('per')} {tr(material?.defaultUnit)}</Text>
           </GlassCard>
         </View>
 
@@ -178,17 +178,17 @@ export default function MaterialDetailScreen() {
         <GlassCard style={styles.stockCard}>
           <View style={styles.stockRow}>
             <View>
-              <Text style={styles.metricLabel}>Current Stock (मौजूदा स्टॉक)</Text>
+              <Text style={styles.metricLabel}>{tr('Current stock')}</Text>
               <Text style={styles.stockNumber}>
-                {material?.currentStock} {material?.defaultUnit}
+                {material?.currentStock} {tr(material?.defaultUnit)}
               </Text>
               <Text style={styles.minAlertText}>
-                Minimum threshold: {material?.minimumStockAlert} {material?.defaultUnit}
+                {tr('Warn below:')} {material?.minimumStockAlert} {tr(material?.defaultUnit)}
               </Text>
             </View>
 
             <StatusBadge
-              label={isLowStock ? 'LOW STOCK (कम)' : 'IN STOCK (पर्याप्त)'}
+              label={isLowStock ? tr('Low') : tr('In stock')}
               variant={isLowStock ? 'danger' : 'success'}
             />
           </View>
@@ -196,7 +196,7 @@ export default function MaterialDetailScreen() {
 
         {/* Update Price Action Button */}
         <GlassButton
-          title="Update Rates (दर संशोधित करें)"
+          title={tr('Change rates')}
           variant="primary"
           size="lg"
           onPress={openUpdateModal}
@@ -204,11 +204,11 @@ export default function MaterialDetailScreen() {
         />
 
         {/* Historical Price Audit Timeline */}
-        <Text style={styles.sectionHeading}>Price Change History (दर संशोधन इतिहास)</Text>
+        <Text style={styles.sectionHeading}>{tr('Rate history')}</Text>
         <GlassCard style={styles.historyCard}>
           {priceHistory.length > 0 ? (
             priceHistory.map((item: any, idx: number) => {
-              const dateStr = new Date(item.effectiveDate).toLocaleDateString('en-IN', {
+              const dateStr = new Date(item.effectiveDate).toLocaleDateString(tr.locale, {
                 day: '2-digit',
                 month: 'short',
                 year: 'numeric',
@@ -228,13 +228,13 @@ export default function MaterialDetailScreen() {
 
                   <View style={styles.historyDescCol}>
                     <Text style={styles.historyReason}>
-                      {item.reason || 'Price adjustment'}
+                      {tr(item.reason || 'Rate changed')}
                     </Text>
                     <Text style={styles.historyRateFlow}>
-                      Sell: {formatCurrency(item.oldSellingRate)} → {formatCurrency(item.newSellingRate)}
+                      {tr('Sell:')} {formatCurrency(item.oldSellingRate)} → {formatCurrency(item.newSellingRate)}
                     </Text>
                     <Text style={styles.historyBuyRate}>
-                      Buy: {formatCurrency(item.oldPurchaseRate)} → {formatCurrency(item.newPurchaseRate)}
+                      {tr('Buy:')} {formatCurrency(item.oldPurchaseRate)} → {formatCurrency(item.newPurchaseRate)}
                     </Text>
                   </View>
 
@@ -254,7 +254,7 @@ export default function MaterialDetailScreen() {
           ) : (
             <View style={styles.emptyHistory}>
               <Ionicons name="receipt-outline" size={32} color={Colors.textMuted} />
-              <Text style={styles.emptyHistoryText}>No price modifications recorded</Text>
+              <Text style={styles.emptyHistoryText}>{tr('No rate changes yet')}</Text>
             </View>
           )}
         </GlassCard>
@@ -270,7 +270,7 @@ export default function MaterialDetailScreen() {
         <View style={styles.modalOverlay}>
           <GlassCard variant="highlight" style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Update Material Rates</Text>
+              <Text style={styles.modalTitle}>{tr('Change rates')}</Text>
               <TouchableOpacity onPress={() => setModalVisible(false)}>
                 <Ionicons name="close" size={20} color={Colors.textPrimary} />
               </TouchableOpacity>
@@ -284,7 +284,7 @@ export default function MaterialDetailScreen() {
             )}
 
             <GlassInput
-              label={`New Selling Rate (₹ / ${material?.defaultUnit})`}
+              label={`${tr('Selling rate')} (₹ / ${tr(material?.defaultUnit)})`}
               placeholder="0.00"
               keyboardType="numeric"
               prefix="₹"
@@ -293,7 +293,7 @@ export default function MaterialDetailScreen() {
             />
 
             <GlassInput
-              label={`New Purchase Rate (₹ / ${material?.defaultUnit})`}
+              label={`${tr('Buying rate')} (₹ / ${tr(material?.defaultUnit)})`}
               placeholder="0.00"
               keyboardType="numeric"
               prefix="₹"
@@ -302,14 +302,14 @@ export default function MaterialDetailScreen() {
             />
 
             <GlassInput
-              label="Reason for Rate Revision (संशोधन का कारण)"
-              placeholder="e.g. Factory price increase, transport cost hike"
+              label={tr('Reason')}
+              placeholder={tr('e.g. Factory price increase, transport cost hike')}
               value={reason}
               onChangeText={setReason}
             />
 
             <GlassButton
-              title="Save & Record in History"
+              title={tr('Save rates')}
               variant="primary"
               size="lg"
               loading={updating}
@@ -331,54 +331,53 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center' },
   nameCol: { flex: 1 },
   titleText: { color: Colors.textPrimary, fontSize: 18, fontWeight: '700' },
-  hindiSubtitle: { color: Colors.textSecondary, fontSize: 14, marginTop: 2 },
+  hindiSubtitle: { color: Colors.textSecondary, fontSize: 16, marginTop: 2 },
   badgesRow: { flexDirection: 'row', gap: 6, marginTop: 8 },
   gridRow: { flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.md },
   metricCard: { flex: 1, padding: 14 },
-  metricLabel: { color: Colors.textSecondary, fontSize: 12, marginBottom: 4 },
+  metricLabel: { color: Colors.textSecondary, fontSize: 14, marginBottom: 4 },
   sellingRateValue: { color: Colors.textPrimary, fontSize: 20, fontWeight: '800' },
   purchaseRateValue: { color: Colors.textSecondary, fontSize: 18, fontWeight: '700' },
-  metricUnit: { color: Colors.textMuted, fontSize: 11, marginTop: 2 },
+  metricUnit: { color: Colors.textMuted, fontSize: 13, marginTop: 2 },
   stockCard: { padding: 14, marginBottom: Spacing.md },
   stockRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   stockNumber: { color: Colors.textPrimary, fontSize: 22, fontWeight: '800', marginTop: 2 },
-  minAlertText: { color: Colors.textMuted, fontSize: 11, marginTop: 2 },
+  minAlertText: { color: Colors.textMuted, fontSize: 13, marginTop: 2 },
   updatePriceBtn: { marginBottom: Spacing.lg },
   sectionHeading: {
     color: Colors.textSecondary,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
-    textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: Spacing.sm,
   },
   historyCard: { padding: 0, overflow: 'hidden' },
   historyRow: { flexDirection: 'row', alignItems: 'center', padding: 14 },
-  historyDivider: { borderTopWidth: 1, borderTopColor: 'rgba(255, 255, 255, 0.06)' },
+  historyDivider: { borderTopWidth: 1, borderTopColor: Colors.tint },
   historyDateCol: { width: 90 },
-  historyDateText: { color: Colors.textSecondary, fontSize: 11, marginBottom: 2 },
+  historyDateText: { color: Colors.textSecondary, fontSize: 13, marginBottom: 2 },
   historyDescCol: { flex: 1, paddingHorizontal: 8 },
-  historyReason: { color: Colors.textPrimary, fontSize: 13, fontWeight: '600' },
-  historyRateFlow: { color: Colors.textSecondary, fontSize: 11, marginTop: 2 },
-  historyBuyRate: { color: Colors.textMuted, fontSize: 10, marginTop: 1 },
+  historyReason: { color: Colors.textPrimary, fontSize: 15, fontWeight: '600' },
+  historyRateFlow: { color: Colors.textSecondary, fontSize: 13, marginTop: 2 },
+  historyBuyRate: { color: Colors.textMuted, fontSize: 13, marginTop: 1 },
   historyDeltaCol: { alignItems: 'flex-end', minWidth: 60 },
-  deltaText: { fontSize: 13, fontWeight: '700' },
+  deltaText: { fontSize: 15, fontWeight: '700' },
   emptyHistory: { alignItems: 'center', justifyContent: 'center', paddingVertical: 32, gap: 8 },
-  emptyHistoryText: { color: Colors.textMuted, fontSize: 13 },
+  emptyHistoryText: { color: Colors.textMuted, fontSize: 15 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.75)',
     justifyContent: 'center',
     padding: Spacing.lg,
   },
-  modalCard: { padding: Spacing.xl },
+  modalCard: { backgroundColor: '#FFFFFF', padding: Spacing.xl },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: Spacing.md,
   },
-  modalTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  modalTitle: { color: Colors.textPrimary, fontSize: 17, fontWeight: '700' },
   modalError: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -390,5 +389,5 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
     gap: 6,
   },
-  modalErrorText: { color: Colors.danger, fontSize: 12, flex: 1 },
+  modalErrorText: { color: Colors.danger, fontSize: 14, flex: 1 },
 });

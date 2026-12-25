@@ -1,11 +1,10 @@
 import React from 'react';
 import {
   View,
-  TextInput,
-  Text,
   StyleSheet,
   TextInputProps,
 } from 'react-native';
+import { TextInput, Text } from '../common/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, BorderRadius, Spacing } from '../../constants/theme';
 
@@ -40,6 +39,8 @@ export const GlassInput: React.FC<GlassInputProps> = ({
         <TextInput
           placeholderTextColor={Colors.textMuted}
           style={[styles.input, style]}
+          // Typing replaces a number already there, instead of adding digits to it.
+          selectTextOnFocus={props.keyboardType === 'numeric' || props.keyboardType === 'decimal-pad'}
           {...props}
         />
       </View>
@@ -55,7 +56,7 @@ const styles = StyleSheet.create({
   },
   label: {
     color: Colors.textSecondary,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '500',
     marginBottom: 6,
   },
@@ -77,18 +78,18 @@ const styles = StyleSheet.create({
   },
   prefix: {
     color: Colors.textSecondary,
-    fontSize: 15,
+    fontSize: 16,
     marginRight: 6,
   },
   input: {
     flex: 1,
     color: Colors.textPrimary,
-    fontSize: 15,
+    fontSize: 16,
     paddingVertical: 12,
   },
   errorText: {
     color: Colors.danger,
-    fontSize: 12,
+    fontSize: 14,
     marginTop: 4,
   },
 });

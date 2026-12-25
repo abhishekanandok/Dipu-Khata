@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -9,6 +8,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
+import { Text } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -20,12 +20,17 @@ import { GlassButton } from '../../components/glass/GlassButton';
 import { GlassInput } from '../../components/glass/GlassInput';
 import { AmountDisplay, formatCurrency } from '../../components/common/AmountDisplay';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { getErrorMessage } from '../../domain/errors';
+import { useShop } from '../../hooks/useShop';
 import { api } from '../../services/api';
 import { PrintService } from '../../services/printService';
+import { useTr } from '../../i18n/useTr';
 
 export default function EstimateDetailScreen() {
+  const tr = useTr();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const shopName = useShop()?.name;
 
   // Convert Modal State
   const [showConvertModal, setShowConvertModal] = useState(false);
@@ -46,10 +51,10 @@ export default function EstimateDetailScreen() {
   if (isLoading || !estimate) {
     return (
       <SafeAreaView style={styles.safeArea}>
-        <GlassHeader title="Quotation Details" showBack onBackPress={() => router.back()} />
+        <GlassHeader title={tr('Estimate')} showBack onBackPress={() => router.back()} />
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={styles.loadingText}>Loading quotation details...</Text>
+          <Text style={styles.loadingText}>{tr('Loading...')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -61,17 +66,17 @@ export default function EstimateDetailScreen() {
     const itemsLines = (estimate.items || [])
       .map(
         (i: any) =>
-          `• ${i.materialName}: ${i.quantity} ${i.unit} @ ₹${(i.rate / 100).toFixed(2)} = ₹${(i.lineTotal / 100).toFixed(2)}`
+          `• ${tr(i.materialName)}: ${i.quantity} ${tr(i.unit)} @ ${formatCurrency(i.rate)} = ${formatCurrency(i.lineTotal)}`
       )
       .join('\n');
 
-    const msg = `*गिट्टी बालू डिपो (GittiBalu Depo)*\n` +
-      `📋 *अनुमान / कोटेशन (Estimate): #${estimate.estimateNumber}*\n` +
-      `📅 दिनांक: ${new Date(estimate.estimateDate).toLocaleDateString('en-IN')}\n` +
-      `👤 ग्राहक: ${estimate.customerName} (${estimate.customerMobile})\n\n` +
-      `*सामान विवरण (Items Quoted):*\n${itemsLines}\n\n` +
-      `*कुल अनुमानित राशि (Total Amount): ₹${(estimate.grandTotal / 100).toFixed(2)}*\n\n` +
-      `दरें 7 दिनों के लिए मान्य हैं। 🙏`;
+    const msg = `*${shopName}*\n` +
+      `📋 *${tr('Estimate')}: #${estimate.estimateNumber}*\n` +
+      `📅 ${tr('Date')}: ${new Date(estimate.estimateDate).toLocaleDateString(tr.locale)}\n` +
+      `👤 ${tr('Customer')}: ${estimate.customerName} (${estimate.customerMobile})\n\n` +
+      `*${tr('Materials')}:*\n${itemsLines}\n\n` +
+      `*${tr('Estimate total')}: ${formatCurrency(estimate.grandTotal)}*\n\n` +
+      tr('These rates are valid for 7 days. 🙏');
 
     const cleanMobile = estimate.customerMobile?.replace(/\D/g, '') || '';
     const phone = cleanMobile.length === 10 ? `91${cleanMobile}` : cleanMobile;
@@ -96,7 +101,7 @@ export default function EstimateDetailScreen() {
       await refetch();
       router.replace(`/sales/${res.sale._id}`);
     } catch (err: any) {
-      Alert.alert('Error', err.response?.data?.message || 'Failed to convert estimate to bill.');
+      Alert.alert(tr('Not saved'), tr(getErrorMessage(err, 'The bill was not made')));
     } finally {
       setConverting(false);
     }
@@ -105,8 +110,7 @@ export default function EstimateDetailScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title={`Quotation #${estimate.estimateNumber}`}
-        subtitle="Price Estimate & Quote"
+        title={`${tr('Estimate')} #${estimate.estimateNumber}`}
         showBack
         onBackPress={() => router.back()}
       />
@@ -118,7 +122,7 @@ export default function EstimateDetailScreen() {
             <View>
               <Text style={styles.estimateTitle}>#{estimate.estimateNumber}</Text>
               <Text style={styles.estimateDate}>
-                {new Date(estimate.estimateDate).toLocaleDateString('en-IN', {
+                {new Date(estimate.estimateDate).toLocaleDateString(tr.locale, {
                   day: 'numeric',
                   month: 'short',
                   year: 'numeric',
@@ -127,14 +131,14 @@ export default function EstimateDetailScreen() {
             </View>
             <StatusBadge
               status={isConverted ? 'COMPLETED' : 'PENDING'}
-              label={isConverted ? 'Converted to Bill' : estimate.status}
+              label={isConverted ? tr('Bill made') : tr(estimate.status)}
             />
           </View>
         </GlassCard>
 
         {/* Customer Card */}
         <GlassCard style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Customer Information</Text>
+          <Text style={styles.sectionTitle}>{tr('Customer')}</Text>
           <Text style={styles.customerName}>{estimate.customerName}</Text>
           <Text style={styles.customerMobile}>{estimate.customerMobile}</Text>
           {estimate.village && <Text style={styles.customerVillage}>📍 {estimate.village}</Text>}
@@ -142,13 +146,13 @@ export default function EstimateDetailScreen() {
 
         {/* Itemized Table */}
         <GlassCard style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Quoted Materials ({estimate.items?.length || 0})</Text>
+          <Text style={styles.sectionTitle}>{tr('Materials')} ({estimate.items?.length || 0})</Text>
           {(estimate.items || []).map((item: any, idx: number) => (
             <View key={idx} style={styles.itemRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.itemName}>{item.materialName}</Text>
+                <Text style={styles.itemName}>{tr(item.materialName)}</Text>
                 <Text style={styles.itemMeta}>
-                  {item.quantity} {item.unit} × {formatCurrency(item.rate)}
+                  {item.quantity} {tr(item.unit)} × {formatCurrency(item.rate)}
                 </Text>
               </View>
               <Text style={styles.itemLineTotal}>{formatCurrency(item.lineTotal)}</Text>
@@ -158,27 +162,27 @@ export default function EstimateDetailScreen() {
 
         {/* Financials */}
         <GlassCard style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Estimate Breakdown</Text>
+          <Text style={styles.sectionTitle}>{tr('Total')}</Text>
           <View style={styles.calcRow}>
-            <Text style={styles.calcLabel}>Subtotal</Text>
+            <Text style={styles.calcLabel}>{tr('Subtotal')}</Text>
             <Text style={styles.calcValue}>{formatCurrency(estimate.subtotal)}</Text>
           </View>
           {estimate.transportCharges > 0 && (
             <View style={styles.calcRow}>
-              <Text style={styles.calcLabel}>Transport (+)</Text>
+              <Text style={styles.calcLabel}>{tr('Transport')}</Text>
               <Text style={styles.calcValue}>{formatCurrency(estimate.transportCharges)}</Text>
             </View>
           )}
           {estimate.discount > 0 && (
             <View style={styles.calcRow}>
-              <Text style={styles.calcLabel}>Discount (-)</Text>
+              <Text style={styles.calcLabel}>{tr('Discount')}</Text>
               <Text style={[styles.calcValue, { color: Colors.success }]}>
                 -{formatCurrency(estimate.discount)}
               </Text>
             </View>
           )}
           <View style={[styles.calcRow, styles.grandTotalRow]}>
-            <Text style={styles.grandTotalLabel}>Estimated Total</Text>
+            <Text style={styles.grandTotalLabel}>{tr('Estimate total')}</Text>
             <AmountDisplay amount={estimate.grandTotal} size="lg" />
           </View>
         </GlassCard>
@@ -187,16 +191,16 @@ export default function EstimateDetailScreen() {
         <View style={styles.actionsContainer}>
           {!isConverted ? (
             <GlassButton
-              title="Convert to Bill (बिल बनाएं)"
+              title={tr('Make bill')}
               variant="primary"
               size="lg"
-              icon={<Ionicons name="receipt-outline" size={20} color="#FFF" />}
+              icon={<Ionicons name="receipt-outline" size={20} color={Colors.onGold} />}
               onPress={() => setShowConvertModal(true)}
               style={styles.actionBtn}
             />
           ) : (
             <GlassButton
-              title="View Generated Bill"
+              title={tr('Open the bill')}
               variant="secondary"
               size="md"
               onPress={() => router.push(`/sales/${estimate.convertedSaleId}`)}
@@ -205,7 +209,7 @@ export default function EstimateDetailScreen() {
           )}
 
           <GlassButton
-            title="Download / Share PDF Quotation"
+            title={tr('Share PDF')}
             variant="secondary"
             size="md"
             icon={<Ionicons name="document-text-outline" size={18} color={Colors.textPrimary} />}
@@ -214,7 +218,7 @@ export default function EstimateDetailScreen() {
           />
 
           <GlassButton
-            title="Share via WhatsApp"
+            title={tr('Send on WhatsApp')}
             variant="secondary"
             size="md"
             icon={<Ionicons name="logo-whatsapp" size={18} color={Colors.success} />}
@@ -229,25 +233,25 @@ export default function EstimateDetailScreen() {
         <View style={styles.modalOverlay}>
           <GlassCard style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Convert to Active Bill</Text>
+              <Text style={styles.modalTitle}>{tr('Make bill')}</Text>
               <TouchableOpacity onPress={() => setShowConvertModal(false)}>
                 <Ionicons name="close" size={24} color={Colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             <Text style={styles.modalSubtitle}>
-              Total Bill: {formatCurrency(estimate.grandTotal)}
+              {tr('Total bill:')} {formatCurrency(estimate.grandTotal)}
             </Text>
 
             <GlassInput
-              label="Cash Paid (₹)"
+              label={tr('Cash paid (₹)')}
               placeholder="0"
               value={cashPaidRupees}
               onChangeText={setCashPaidRupees}
               keyboardType="decimal-pad"
             />
             <GlassInput
-              label="UPI Paid (₹)"
+              label={tr('UPI paid (₹)')}
               placeholder="0"
               value={upiPaidRupees}
               onChangeText={setUpiPaidRupees}
@@ -256,14 +260,14 @@ export default function EstimateDetailScreen() {
 
             <View style={styles.modalActions}>
               <GlassButton
-                title="Cancel"
+                title={tr('Cancel')}
                 variant="secondary"
                 size="md"
                 onPress={() => setShowConvertModal(false)}
                 style={{ flex: 1 }}
               />
               <GlassButton
-                title="Confirm & Bill"
+                title={tr('Make bill')}
                 variant="primary"
                 size="md"
                 loading={converting}
@@ -282,21 +286,20 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
   container: { padding: Spacing.md, paddingBottom: 60 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { color: Colors.textSecondary, marginTop: Spacing.md, fontSize: 14 },
+  loadingText: { color: Colors.textSecondary, marginTop: Spacing.md, fontSize: 16 },
   sectionCard: { padding: Spacing.md, marginBottom: Spacing.md },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   estimateTitle: { color: Colors.textPrimary, fontSize: 18, fontWeight: '700' },
-  estimateDate: { color: Colors.textMuted, fontSize: 12, marginTop: 2 },
+  estimateDate: { color: Colors.textMuted, fontSize: 14, marginTop: 2 },
   sectionTitle: {
     color: Colors.textSecondary,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
-    textTransform: 'uppercase',
     marginBottom: Spacing.sm,
   },
-  customerName: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
-  customerMobile: { color: Colors.textSecondary, fontSize: 13, marginTop: 2 },
-  customerVillage: { color: Colors.textMuted, fontSize: 12, marginTop: 2 },
+  customerName: { color: Colors.textPrimary, fontSize: 17, fontWeight: '700' },
+  customerMobile: { color: Colors.textSecondary, fontSize: 15, marginTop: 2 },
+  customerVillage: { color: Colors.textMuted, fontSize: 14, marginTop: 2 },
   itemRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -305,24 +308,24 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.surfaceBorder,
   },
-  itemName: { color: Colors.textPrimary, fontSize: 14, fontWeight: '600' },
-  itemMeta: { color: Colors.textMuted, fontSize: 12, marginTop: 2 },
-  itemLineTotal: { color: Colors.textPrimary, fontSize: 14, fontWeight: '700' },
+  itemName: { color: Colors.textPrimary, fontSize: 16, fontWeight: '600' },
+  itemMeta: { color: Colors.textMuted, fontSize: 14, marginTop: 2 },
+  itemLineTotal: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
   calcRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 4,
   },
-  calcLabel: { color: Colors.textSecondary, fontSize: 13 },
-  calcValue: { color: Colors.textPrimary, fontSize: 14, fontWeight: '600' },
+  calcLabel: { color: Colors.textSecondary, fontSize: 15 },
+  calcValue: { color: Colors.textPrimary, fontSize: 16, fontWeight: '600' },
   grandTotalRow: {
     borderTopWidth: 1,
     borderTopColor: Colors.surfaceBorder,
     paddingTop: Spacing.sm,
     marginTop: Spacing.xs,
   },
-  grandTotalLabel: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  grandTotalLabel: { color: Colors.textPrimary, fontSize: 17, fontWeight: '700' },
   actionsContainer: { gap: Spacing.sm, marginTop: Spacing.sm },
   actionBtn: { width: '100%' },
   modalOverlay: {
@@ -336,14 +339,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: Spacing.lg,
   },
-  modalContent: { width: '100%', padding: Spacing.lg },
+  modalContent: { backgroundColor: '#FFFFFF', width: '100%', padding: Spacing.lg },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: Spacing.sm,
   },
-  modalTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
-  modalSubtitle: { color: Colors.primaryLight, fontSize: 14, fontWeight: '700', marginBottom: Spacing.md },
+  modalTitle: { color: Colors.textPrimary, fontSize: 17, fontWeight: '700' },
+  modalSubtitle: { color: Colors.primaryLight, fontSize: 16, fontWeight: '700', marginBottom: Spacing.md },
   modalActions: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.md },
 });

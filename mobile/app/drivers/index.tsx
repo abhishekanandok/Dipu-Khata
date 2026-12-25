@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   FlatList,
   TouchableOpacity,
@@ -9,6 +8,7 @@ import {
   Linking,
   Alert,
 } from 'react-native';
+import { Text } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -18,11 +18,14 @@ import { GlassHeader } from '../../components/glass/GlassHeader';
 import { GlassCard } from '../../components/glass/GlassCard';
 import { GlassButton } from '../../components/glass/GlassButton';
 import { GlassInput } from '../../components/glass/GlassInput';
+import { getErrorMessage } from '../../domain/errors';
 import { api } from '../../services/api';
+import { useTr } from '../../i18n/useTr';
 
 type FleetTab = 'DRIVERS' | 'VEHICLES';
 
 export default function FleetIndexScreen() {
+  const tr = useTr();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<FleetTab>('DRIVERS');
 
@@ -61,7 +64,7 @@ export default function FleetIndexScreen() {
 
   const handleAddDriver = async () => {
     if (!driverName.trim() || driverMobile.trim().length < 10) {
-      Alert.alert('Required', 'Please enter driver name and 10-digit mobile number.');
+      Alert.alert(tr('Please check'), tr('Enter the name and 10-digit mobile number'));
       return;
     }
 
@@ -78,7 +81,7 @@ export default function FleetIndexScreen() {
       setDriverLicense('');
       await refetchDrivers();
     } catch (err: any) {
-      Alert.alert('Error', err.response?.data?.message || 'Failed to register driver.');
+      Alert.alert(tr('Not saved'), tr(getErrorMessage(err, 'The driver was not saved')));
     } finally {
       setAddingDriver(false);
     }
@@ -86,7 +89,7 @@ export default function FleetIndexScreen() {
 
   const handleAddVehicle = async () => {
     if (!vehicleNumber.trim()) {
-      Alert.alert('Required', 'Please enter a vehicle registration number.');
+      Alert.alert(tr('Please check'), tr('Vehicle number is required'));
       return;
     }
 
@@ -102,7 +105,7 @@ export default function FleetIndexScreen() {
       setVehicleCapacity('');
       await refetchVehicles();
     } catch (err: any) {
-      Alert.alert('Error', err.response?.data?.message || 'Failed to register vehicle.');
+      Alert.alert(tr('Not saved'), tr(getErrorMessage(err, 'The vehicle was not saved')));
     } finally {
       setAddingVehicle(false);
     }
@@ -115,8 +118,7 @@ export default function FleetIndexScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title="Fleet & Drivers"
-        subtitle="गाड़ी एवं चालक प्रबंधन • Transport Fleet"
+        title={tr('Vehicles and drivers')}
         showBack
         onBackPress={() => router.back()}
       />
@@ -134,7 +136,7 @@ export default function FleetIndexScreen() {
               color={activeTab === 'DRIVERS' ? Colors.primaryLight : Colors.textSecondary}
             />
             <Text style={[styles.tabText, activeTab === 'DRIVERS' && styles.tabTextActive]}>
-              Drivers ({drivers.length})
+              {tr('Drivers')} ({drivers.length})
             </Text>
           </TouchableOpacity>
 
@@ -148,7 +150,7 @@ export default function FleetIndexScreen() {
               color={activeTab === 'VEHICLES' ? Colors.primaryLight : Colors.textSecondary}
             />
             <Text style={[styles.tabText, activeTab === 'VEHICLES' && styles.tabTextActive]}>
-              Vehicles ({vehicles.length})
+              {tr('Vehicles')} ({vehicles.length})
             </Text>
           </TouchableOpacity>
         </View>
@@ -156,19 +158,19 @@ export default function FleetIndexScreen() {
         {/* Action Button */}
         {activeTab === 'DRIVERS' ? (
           <GlassButton
-            title="+ Register New Driver (नया चालक)"
+            title={tr('Add driver')}
             variant="primary"
             size="md"
-            icon={<Ionicons name="person-add-outline" size={18} color="#FFF" />}
+            icon={<Ionicons name="person-add-outline" size={18} color={Colors.onGold} />}
             onPress={() => setShowDriverModal(true)}
             style={styles.addBtn}
           />
         ) : (
           <GlassButton
-            title="+ Register New Vehicle (नई गाड़ी)"
+            title={tr('Add vehicle')}
             variant="primary"
             size="md"
-            icon={<Ionicons name="car-outline" size={18} color="#FFF" />}
+            icon={<Ionicons name="car-outline" size={18} color={Colors.onGold} />}
             onPress={() => setShowVehicleModal(true)}
             style={styles.addBtn}
           />
@@ -189,7 +191,7 @@ export default function FleetIndexScreen() {
                     <Text style={styles.itemName}>{item.name}</Text>
                     <Text style={styles.itemSub}>📞 {item.mobile}</Text>
                     {item.licenseNumber && (
-                      <Text style={styles.itemSub}>DL: {item.licenseNumber}</Text>
+                      <Text style={styles.itemSub}>{tr('DL:')} {item.licenseNumber}</Text>
                     )}
                   </View>
                 </View>
@@ -212,7 +214,7 @@ export default function FleetIndexScreen() {
             ListEmptyComponent={
               <View style={styles.emptyBox}>
                 <Ionicons name="person-outline" size={48} color={Colors.surfaceBorderStrong} />
-                <Text style={styles.emptyTitle}>No Drivers Registered</Text>
+                <Text style={styles.emptyTitle}>{tr('No drivers saved')}</Text>
               </View>
             }
           />
@@ -232,7 +234,7 @@ export default function FleetIndexScreen() {
                   <View>
                     <Text style={styles.itemName}>{item.vehicleNumber}</Text>
                     <Text style={styles.itemSub}>
-                      Type: {item.vehicleType} {item.capacity ? `• Capacity: ${item.capacity}` : ''}
+                      {tr('Type:')} {tr(item.vehicleType)} {item.capacity ? `• ${item.capacity}` : ''}
                     </Text>
                   </View>
                 </View>
@@ -251,7 +253,7 @@ export default function FleetIndexScreen() {
             ListEmptyComponent={
               <View style={styles.emptyBox}>
                 <Ionicons name="car-outline" size={48} color={Colors.surfaceBorderStrong} />
-                <Text style={styles.emptyTitle}>No Vehicles Registered</Text>
+                <Text style={styles.emptyTitle}>{tr('No vehicles saved')}</Text>
               </View>
             }
           />
@@ -263,34 +265,34 @@ export default function FleetIndexScreen() {
         <View style={styles.modalOverlay}>
           <GlassCard style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>+ Register Driver</Text>
+              <Text style={styles.modalTitle}>{tr('Add driver')}</Text>
               <TouchableOpacity onPress={() => setShowDriverModal(false)}>
                 <Ionicons name="close" size={24} color={Colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             <GlassInput
-              label="Driver Full Name *"
-              placeholder="e.g. Ramesh Yadav"
+              label={tr('Driver name *')}
+              placeholder={tr('e.g. Ramesh Yadav')}
               value={driverName}
               onChangeText={setDriverName}
             />
             <GlassInput
-              label="Mobile Number *"
-              placeholder="10-digit mobile number"
+              label={tr('Mobile number *')}
+              placeholder={tr('10-digit mobile number')}
               value={driverMobile}
               onChangeText={setDriverMobile}
               keyboardType="phone-pad"
             />
             <GlassInput
-              label="Driving License # (Optional)"
-              placeholder="e.g. BR-01-2022-..."
+              label={tr('Driving licence (optional)')}
+              placeholder={tr('e.g. BR-01-2022-...')}
               value={driverLicense}
               onChangeText={setDriverLicense}
             />
 
             <GlassButton
-              title="Save Driver"
+              title={tr('Save driver')}
               variant="primary"
               size="md"
               loading={addingDriver}
@@ -306,20 +308,20 @@ export default function FleetIndexScreen() {
         <View style={styles.modalOverlay}>
           <GlassCard style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>+ Register Vehicle</Text>
+              <Text style={styles.modalTitle}>{tr('Add vehicle')}</Text>
               <TouchableOpacity onPress={() => setShowVehicleModal(false)}>
                 <Ionicons name="close" size={24} color={Colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             <GlassInput
-              label="Vehicle Registration # *"
-              placeholder="e.g. BR 01 GB 4321"
+              label={tr('Vehicle number *')}
+              placeholder={tr('e.g. BR 01 GB 4321')}
               value={vehicleNumber}
               onChangeText={setVehicleNumber}
             />
 
-            <Text style={styles.inputLabel}>Vehicle Type</Text>
+            <Text style={styles.inputLabel}>{tr('Vehicle type')}</Text>
             <View style={styles.typeGrid}>
               {(['TRACTOR', 'TIPPER', 'TRUCK_10_WHEELER', 'PICKUP', 'OTHER'] as const).map((t) => (
                 <TouchableOpacity
@@ -327,20 +329,20 @@ export default function FleetIndexScreen() {
                   onPress={() => setVehicleType(t)}
                   style={[styles.typeChip, vehicleType === t && styles.typeChipActive]}
                 >
-                  <Text style={[styles.typeText, vehicleType === t && styles.typeTextActive]}>{t}</Text>
+                  <Text style={[styles.typeText, vehicleType === t && styles.typeTextActive]}>{tr(t)}</Text>
                 </TouchableOpacity>
               ))}
             </View>
 
             <GlassInput
-              label="Capacity (Optional)"
-              placeholder="e.g. 150 CFT or 10 TON"
+              label={tr('Capacity (optional)')}
+              placeholder={tr('e.g. 150 CFT or 10 TON')}
               value={vehicleCapacity}
               onChangeText={setVehicleCapacity}
             />
 
             <GlassButton
-              title="Save Vehicle"
+              title={tr('Save vehicle')}
               variant="primary"
               size="md"
               loading={addingVehicle}
@@ -376,7 +378,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   tabBtnActive: { backgroundColor: Colors.primaryGlass },
-  tabText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '500' },
+  tabText: { color: Colors.textSecondary, fontSize: 15, fontWeight: '500' },
   tabTextActive: { color: Colors.primaryLight, fontWeight: '700' },
   addBtn: { marginBottom: Spacing.sm },
   listContent: { paddingBottom: 60 },
@@ -396,7 +398,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  avatarText: { color: Colors.primaryLight, fontSize: 16, fontWeight: '700' },
+  avatarText: { color: Colors.primaryLight, fontSize: 17, fontWeight: '700' },
   vehicleIconCircle: {
     width: 40,
     height: 40,
@@ -405,8 +407,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  itemName: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700' },
-  itemSub: { color: Colors.textMuted, fontSize: 12, marginTop: 2 },
+  itemName: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  itemSub: { color: Colors.textMuted, fontSize: 14, marginTop: 2 },
   callCircle: {
     width: 38,
     height: 38,
@@ -418,7 +420,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyBox: { alignItems: 'center', paddingVertical: 60 },
-  emptyTitle: { color: Colors.textSecondary, fontSize: 16, fontWeight: '600', marginTop: Spacing.md },
+  emptyTitle: { color: Colors.textSecondary, fontSize: 17, fontWeight: '600', marginTop: Spacing.md },
   modalOverlay: {
     position: 'absolute',
     top: 0,
@@ -430,15 +432,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: Spacing.lg,
   },
-  modalContent: { width: '100%', padding: Spacing.lg },
+  modalContent: { backgroundColor: '#FFFFFF', width: '100%', padding: Spacing.lg },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: Spacing.md,
   },
-  modalTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
-  inputLabel: { color: Colors.textSecondary, fontSize: 13, fontWeight: '500', marginBottom: 6 },
+  modalTitle: { color: Colors.textPrimary, fontSize: 17, fontWeight: '700' },
+  inputLabel: { color: Colors.textSecondary, fontSize: 15, fontWeight: '500', marginBottom: 6 },
   typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: Spacing.md },
   typeChip: {
     paddingVertical: 5,
@@ -449,6 +451,6 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   typeChipActive: { backgroundColor: Colors.primaryGlass, borderColor: Colors.primary },
-  typeText: { color: Colors.textSecondary, fontSize: 11, fontWeight: '600' },
+  typeText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '600' },
   typeTextActive: { color: Colors.primaryLight },
 });

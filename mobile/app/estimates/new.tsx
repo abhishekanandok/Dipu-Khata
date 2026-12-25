@@ -1,23 +1,26 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Text } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
+import { formatCurrency } from '../../components/common/AmountDisplay';
 import { Colors, Spacing, BorderRadius } from '../../constants/theme';
 import { GlassHeader } from '../../components/glass/GlassHeader';
 import { GlassCard } from '../../components/glass/GlassCard';
 import { GlassInput } from '../../components/glass/GlassInput';
 import { GlassButton } from '../../components/glass/GlassButton';
+import { getErrorMessage } from '../../domain/errors';
 import { api } from '../../services/api';
+import { useTr } from '../../i18n/useTr';
 
 interface EstimateLineItem {
   materialId: string;
@@ -28,6 +31,7 @@ interface EstimateLineItem {
 }
 
 export default function NewEstimateScreen() {
+  const tr = useTr();
   const router = useRouter();
 
   // Customer info
@@ -102,13 +106,13 @@ export default function NewEstimateScreen() {
 
   const handleSubmitEstimate = async () => {
     if (!customerName.trim() || customerMobile.trim().length < 10) {
-      setError('Please enter valid customer name and 10-digit mobile number.');
+      setError(tr('Enter the name and 10-digit mobile number'));
       return;
     }
 
     const validItems = items.filter((i) => i.materialId && (parseFloat(i.quantity) || 0) > 0);
     if (validItems.length === 0) {
-      setError('Please add at least one material with quantity > 0.');
+      setError(tr('Add at least one material'));
       return;
     }
 
@@ -134,7 +138,7 @@ export default function NewEstimateScreen() {
       const result = await api.createEstimate(payload);
       router.replace(`/estimates/${result._id}`);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create estimate.');
+      setError(tr(getErrorMessage(err, 'The estimate was not saved')));
     } finally {
       setLoading(false);
     }
@@ -143,8 +147,7 @@ export default function NewEstimateScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title="Create Estimate"
-        subtitle="नया कोटेशन • Price Quote"
+        title={tr('New estimate')}
         showBack
         onBackPress={() => router.back()}
       />
@@ -162,23 +165,23 @@ export default function NewEstimateScreen() {
 
           {/* Customer Card */}
           <GlassCard style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>1. Prospective Customer (ग्राहक विवरण)</Text>
+            <Text style={styles.sectionTitle}>{tr('Customer')}</Text>
             <GlassInput
-              label="Customer Name *"
-              placeholder="e.g. Anand Sharma (Contractor)"
+              label={tr('Customer name *')}
+              placeholder={tr('e.g. Anand Sharma (Contractor)')}
               value={customerName}
               onChangeText={setCustomerName}
             />
             <GlassInput
-              label="Mobile Number *"
-              placeholder="10-digit mobile number"
+              label={tr('Mobile number *')}
+              placeholder={tr('10-digit mobile number')}
               value={customerMobile}
               onChangeText={setCustomerMobile}
               keyboardType="phone-pad"
             />
             <GlassInput
-              label="Site Village / Location"
-              placeholder="e.g. Bikrampur Site"
+              label={tr('Village or site')}
+              placeholder={tr('e.g. Bikrampur Site')}
               value={village}
               onChangeText={setVillage}
             />
@@ -187,10 +190,10 @@ export default function NewEstimateScreen() {
           {/* Items Card */}
           <GlassCard style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>2. Quoted Materials (सामान)</Text>
+              <Text style={styles.sectionTitle}>{tr('Materials')}</Text>
               <TouchableOpacity onPress={handleAddItem} style={styles.inlineActionBtn}>
                 <Ionicons name="add-circle-outline" size={18} color={Colors.primaryLight} />
-                <Text style={styles.inlineActionText}>+ Add Material</Text>
+                <Text style={styles.inlineActionText}>{tr('Add item')}</Text>
               </TouchableOpacity>
             </View>
 
@@ -200,7 +203,7 @@ export default function NewEstimateScreen() {
               return (
                 <View key={index} style={styles.itemRowContainer}>
                   <View style={styles.itemHeader}>
-                    <Text style={styles.itemIndexLabel}>Item #{index + 1}</Text>
+                    <Text style={styles.itemIndexLabel}>{tr('Item')} #{index + 1}</Text>
                     {items.length > 1 && (
                       <TouchableOpacity onPress={() => handleRemoveItem(index)}>
                         <Ionicons name="trash-outline" size={18} color={Colors.danger} />
@@ -208,7 +211,7 @@ export default function NewEstimateScreen() {
                     )}
                   </View>
 
-                  <Text style={styles.inputLabel}>Select Material</Text>
+                  <Text style={styles.inputLabel}>{tr('Choose material')}</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.matScroll}>
                     {materials.map((m: any) => {
                       const selected = item.materialId === m._id;
@@ -219,7 +222,7 @@ export default function NewEstimateScreen() {
                           style={[styles.matChip, selected && styles.matChipActive]}
                         >
                           <Text style={[styles.matChipText, selected && styles.matChipTextActive]}>
-                            {m.name}
+                            {tr.material(m)}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -229,7 +232,7 @@ export default function NewEstimateScreen() {
                   <View style={styles.tripleInputRow}>
                     <View style={{ flex: 1.2 }}>
                       <GlassInput
-                        label="Quantity"
+                        label={tr('Quantity')}
                         value={item.quantity}
                         onChangeText={(val) => handleUpdateItem(index, 'quantity', val)}
                         keyboardType="decimal-pad"
@@ -237,14 +240,14 @@ export default function NewEstimateScreen() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <GlassInput
-                        label="Unit"
+                        label={tr('Unit')}
                         value={item.unit}
                         onChangeText={(val) => handleUpdateItem(index, 'unit', val)}
                       />
                     </View>
                     <View style={{ flex: 1.4 }}>
                       <GlassInput
-                        label="Rate (₹)"
+                        label={tr('Rate (₹)')}
                         value={item.rate}
                         onChangeText={(val) => handleUpdateItem(index, 'rate', val)}
                         keyboardType="decimal-pad"
@@ -253,8 +256,8 @@ export default function NewEstimateScreen() {
                   </View>
 
                   <View style={styles.lineTotalRow}>
-                    <Text style={styles.lineTotalLabel}>Line Total:</Text>
-                    <Text style={styles.lineTotalValue}>₹{lineTotal.toFixed(2)}</Text>
+                    <Text style={styles.lineTotalLabel}>{tr('Line total:')}</Text>
+                    <Text style={styles.lineTotalValue}>{formatCurrency(Math.round(lineTotal * 100))}</Text>
                   </View>
                 </View>
               );
@@ -263,11 +266,11 @@ export default function NewEstimateScreen() {
 
           {/* Charges */}
           <GlassCard style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>3. Transport & Discount</Text>
+            <Text style={styles.sectionTitle}>{tr('Transport & discount')}</Text>
             <View style={styles.doubleInputRow}>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label="Discount (₹)"
+                  label={tr('Discount (₹)')}
                   value={discountRupees}
                   onChangeText={setDiscountRupees}
                   keyboardType="decimal-pad"
@@ -275,7 +278,7 @@ export default function NewEstimateScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label="Transport (₹)"
+                  label={tr('Transport (₹)')}
                   value={transportRupees}
                   onChangeText={setTransportRupees}
                   keyboardType="decimal-pad"
@@ -283,8 +286,8 @@ export default function NewEstimateScreen() {
               </View>
             </View>
             <GlassInput
-              label="Quotation Notes"
-              placeholder="e.g. Rates valid for 7 days"
+              label={tr('Notes')}
+              placeholder={tr('e.g. Rates valid for 7 days')}
               value={notes}
               onChangeText={setNotes}
             />
@@ -292,7 +295,7 @@ export default function NewEstimateScreen() {
 
           {/* Submit */}
           <GlassButton
-            title={`Create Quotation (₹${grandTotalRupees.toFixed(2)})`}
+            title={`${tr('Save estimate')} (${formatCurrency(Math.round(grandTotalRupees * 100))})`}
             variant="primary"
             size="lg"
             loading={loading}
@@ -309,7 +312,7 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
   container: { padding: Spacing.md, paddingBottom: 60 },
   errorCard: { padding: Spacing.md, marginBottom: Spacing.md },
-  errorText: { color: Colors.danger, fontSize: 13 },
+  errorText: { color: Colors.danger, fontSize: 15 },
   sectionCard: { padding: Spacing.md, marginBottom: Spacing.md },
   sectionHeader: {
     flexDirection: 'row',
@@ -317,9 +320,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Spacing.sm,
   },
-  sectionTitle: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700' },
+  sectionTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
   inlineActionBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  inlineActionText: { color: Colors.primaryLight, fontSize: 13, fontWeight: '600' },
+  inlineActionText: { color: Colors.primaryLight, fontSize: 15, fontWeight: '600' },
   itemRowContainer: {
     backgroundColor: Colors.surfaceLight,
     borderRadius: BorderRadius.md,
@@ -329,8 +332,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   itemHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: Spacing.xs },
-  itemIndexLabel: { color: Colors.primaryLight, fontSize: 13, fontWeight: '700' },
-  inputLabel: { color: Colors.textSecondary, fontSize: 12, marginBottom: 4 },
+  itemIndexLabel: { color: Colors.primaryLight, fontSize: 15, fontWeight: '700' },
+  inputLabel: { color: Colors.textSecondary, fontSize: 14, marginBottom: 4 },
   matScroll: { marginBottom: Spacing.sm },
   matChip: {
     backgroundColor: Colors.surface,
@@ -342,7 +345,7 @@ const styles = StyleSheet.create({
     marginRight: Spacing.sm,
   },
   matChipActive: { backgroundColor: Colors.primaryGlass, borderColor: Colors.primary },
-  matChipText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '600' },
+  matChipText: { color: Colors.textSecondary, fontSize: 15, fontWeight: '600' },
   matChipTextActive: { color: Colors.primaryLight },
   tripleInputRow: { flexDirection: 'row', gap: Spacing.xs },
   doubleInputRow: { flexDirection: 'row', gap: Spacing.sm },
@@ -353,7 +356,7 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: Spacing.xs,
   },
-  lineTotalLabel: { color: Colors.textMuted, fontSize: 12 },
-  lineTotalValue: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700' },
+  lineTotalLabel: { color: Colors.textMuted, fontSize: 14 },
+  lineTotalValue: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
   submitBtn: { marginTop: Spacing.sm, marginBottom: Spacing.xl },
 });

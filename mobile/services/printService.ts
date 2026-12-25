@@ -1,137 +1,62 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { Alert, Platform } from 'react-native';
-import { apiClient } from './api';
+import { Alert } from 'react-native';
+import * as documents from '../domain/documents';
+import { AppError, getErrorMessage } from '../domain/errors';
+import type { ShopProfile } from '../domain/shop';
+import { translate } from '../i18n/translate';
+import { api } from './api';
 
-export class PrintService {
-  /**
-   * Directly prints the HTML content via native Print Dialog (AirPrint / Wi-Fi thermal / A4).
-   */
-  static async printHtml(html: string): Promise<void> {
-    try {
+type Action = 'print' | 'share';
+
+async function output(action: Action, title: string, build: (shop: ShopProfile) => Promise<string>) {
+  let hindi = false;
+  try {
+    const shop = await api.getShop();
+    hindi = shop?.language === 'hi';
+    if (!shop) throw new AppError('Add your shop details in More > Shop details first.');
+    const html = await build(shop);
+    if (action === 'print') {
       await Print.printAsync({ html });
-    } catch (err: any) {
-      console.error('Print Error:', err);
-      Alert.alert('Printing Error', err.message || 'Could not send document to printer.');
+      return;
     }
-  }
-
-  /**
-   * Converts HTML to PDF and opens the native Share Sheet (WhatsApp, Email, Drive, etc.).
-   */
-  static async sharePdf(html: string, dialogTitle = 'Share Document'): Promise<void> {
-    try {
-      const { uri } = await Print.printToFileAsync({ html });
-      if (Platform.OS === 'web') {
-        Alert.alert('Notice', 'Direct file sharing is supported on iOS and Android devices.');
-        return;
-      }
-      const isAvailable = await Sharing.isAvailableAsync();
-      if (!isAvailable) {
-        Alert.alert('Notice', 'Sharing is not available on this device.');
-        return;
-      }
-      await Sharing.shareAsync(uri, {
-        UTI: '.pdf',
-        mimeType: 'application/pdf',
-        dialogTitle,
-      });
-    } catch (err: any) {
-      console.error('Sharing Error:', err);
-      Alert.alert('Sharing Error', err.message || 'Failed to export PDF.');
-    }
-  }
-
-  /**
-   * Fetches the formatted HTML invoice from backend and opens print/share.
-   */
-  static async printInvoice(saleId: string, action: 'print' | 'share' = 'share'): Promise<void> {
-    try {
-      const res = await apiClient.get(`/documents/invoices/${saleId}/html`);
-      const html = res.data;
-      if (action === 'print') {
-        await this.printHtml(html);
-      } else {
-        await this.sharePdf(html, 'Share Invoice PDF');
-      }
-    } catch (err: any) {
-      Alert.alert('Error', 'Failed to retrieve invoice document.');
-    }
-  }
-
-  /**
-   * Fetches the formatted HTML quotation and opens print/share.
-   */
-  static async printEstimate(estimateId: string, action: 'print' | 'share' = 'share'): Promise<void> {
-    try {
-      const res = await apiClient.get(`/documents/estimates/${estimateId}/html`);
-      const html = res.data;
-      if (action === 'print') {
-        await this.printHtml(html);
-      } else {
-        await this.sharePdf(html, 'Share Quotation PDF');
-      }
-    } catch (err: any) {
-      Alert.alert('Error', 'Failed to retrieve quotation document.');
-    }
-  }
-
-  /**
-   * Fetches customer account ledger statement and opens print/share.
-   */
-  static async printStatement(
-    customerId: string,
-    action: 'print' | 'share' = 'share',
-    startDate?: string,
-    endDate?: string
-  ): Promise<void> {
-    try {
-      const params: any = {};
-      if (startDate) params.startDate = startDate;
-      if (endDate) params.endDate = endDate;
-      const res = await apiClient.get(`/documents/statements/${customerId}/html`, { params });
-      const html = res.data;
-      if (action === 'print') {
-        await this.printHtml(html);
-      } else {
-        await this.sharePdf(html, 'Share Account Statement PDF');
-      }
-    } catch (err: any) {
-      Alert.alert('Error', 'Failed to retrieve account statement document.');
-    }
-  }
-
-  /**
-   * Fetches payment receipt and opens print/share.
-   */
-  static async printReceipt(paymentId: string, action: 'print' | 'share' = 'share'): Promise<void> {
-    try {
-      const res = await apiClient.get(`/documents/receipts/${paymentId}/html`);
-      const html = res.data;
-      if (action === 'print') {
-        await this.printHtml(html);
-      } else {
-        await this.sharePdf(html, 'Share Payment Receipt PDF');
-      }
-    } catch (err: any) {
-      Alert.alert('Error', 'Failed to retrieve payment receipt document.');
-    }
-  }
-
-  /**
-   * Fetches delivery challan and opens print/share.
-   */
-  static async printChallan(deliveryId: string, action: 'print' | 'share' = 'share'): Promise<void> {
-    try {
-      const res = await apiClient.get(`/documents/challans/${deliveryId}/html`);
-      const html = res.data;
-      if (action === 'print') {
-        await this.printHtml(html);
-      } else {
-        await this.sharePdf(html, 'Share Delivery Challan PDF');
-      }
-    } catch (err: any) {
-      Alert.alert('Error', 'Failed to retrieve delivery challan document.');
-    }
+    // A4, in points.
+    const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 });
+    await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf', dialogTitle: translate(title, hindi) });
+  } catch (error) {
+    // Closing the print window also lands here on some phones; that is not a problem to report.
+    if (error instanceof Error && /did not complete|cancel/i.test(error.message)) return;
+    Alert.alert(
+      translate(title, hindi),
+      translate(getErrorMessage(error, 'This document could not be made. Please try again.'), hindi)
+    );
   }
 }
+
+/** Makes bills and other papers on the phone, then prints them or shares a PDF. */
+export const PrintService = {
+  printInvoice: (id: string, action: Action = 'share') =>
+    output(action, 'Bill', async (shop) => documents.generateInvoiceHtml(await api.getSaleById(id), shop)),
+
+  printEstimate: (id: string, action: Action = 'share') =>
+    output(action, 'Estimate', async (shop) =>
+      documents.generateEstimateHtml(await api.getEstimateById(id), shop)
+    ),
+
+  printStatement: (customerId: string, action: Action = 'share') =>
+    output(action, 'Khata statement', async (shop) => {
+      const customer = await api.getCustomerById(customerId);
+      const ledger = await api.getCustomerLedger(customerId, 1, 100_000);
+      return documents.generateLedgerStatementHtml(customer, [...ledger.data].reverse(), shop);
+    }),
+
+  printReceipt: (id: string, action: Action = 'share') =>
+    output(action, 'Receipt', async (shop) =>
+      documents.generatePaymentReceiptHtml(await api.getPaymentById(id), shop)
+    ),
+
+  printChallan: (id: string, action: Action = 'share') =>
+    output(action, 'Challan', async (shop) =>
+      documents.generateChallanHtml(await api.getDeliveryById(id), shop)
+    ),
+};

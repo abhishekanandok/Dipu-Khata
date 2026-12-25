@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -10,8 +9,10 @@ import {
   Switch,
   Alert,
 } from 'react-native';
+import { Text } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCustomer } from '../../hooks/useCustomer';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, BorderRadius } from '../../constants/theme';
@@ -20,7 +21,10 @@ import { GlassCard } from '../../components/glass/GlassCard';
 import { GlassInput } from '../../components/glass/GlassInput';
 import { GlassButton } from '../../components/glass/GlassButton';
 import { formatCurrency } from '../../components/common/AmountDisplay';
+import { getErrorMessage } from '../../domain/errors';
 import { api } from '../../services/api';
+import { PayQr } from '../../components/common/PayQr';
+import { useTr } from '../../i18n/useTr';
 
 interface LineItem {
   materialId: string;
@@ -31,10 +35,12 @@ interface LineItem {
 }
 
 export default function NewSaleScreen() {
+  const tr = useTr();
   const router = useRouter();
+  const params = useLocalSearchParams<{ customerId?: string }>();
 
   // Customer Selection State
-  const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [selectedCustomerId, setSelectedCustomerId] = useState(params.customerId || '');
   const [customerSearch, setCustomerSearch] = useState('');
   const [showCustomerModal, setShowCustomerModal] = useState(false);
 
@@ -75,7 +81,7 @@ export default function NewSaleScreen() {
   });
   const materials = materialsData?.data || [];
 
-  const selectedCustomer = customers.find((c: any) => c._id === selectedCustomerId);
+  const selectedCustomer = useCustomer(selectedCustomerId);
 
   // Real-time calculations
   const subtotalRupees = items.reduce((acc, item) => {
@@ -149,7 +155,7 @@ export default function NewSaleScreen() {
   // Quick Customer Creation
   const handleCreateCustomer = async () => {
     if (!newCustName.trim() || !newCustMobile.trim()) {
-      Alert.alert('Required', 'Please enter customer name and 10-digit mobile number.');
+      Alert.alert(tr('Please check'), tr('Enter the name and 10-digit mobile number'));
       return;
     }
     setCreatingCustomer(true);
@@ -162,13 +168,13 @@ export default function NewSaleScreen() {
         openingBalanceType: 'RECEIVABLE',
       });
       await refetchCustomers();
-      setSelectedCustomerId(res._id);
+      setSelectedCustomerId(res.customer._id);
       setShowAddCustomerModal(false);
       setNewCustName('');
       setNewCustMobile('');
       setNewCustVillage('');
     } catch (err: any) {
-      Alert.alert('Error', err.response?.data?.message || 'Failed to create customer');
+      Alert.alert(tr('Not saved'), tr(getErrorMessage(err, 'The customer was not saved')));
     } finally {
       setCreatingCustomer(false);
     }
@@ -177,13 +183,13 @@ export default function NewSaleScreen() {
   // Submit Sale Bill
   const handleSubmitSale = async () => {
     if (!selectedCustomerId) {
-      setError('Please select a customer for this bill.');
+      setError(tr('Please choose a customer'));
       return;
     }
 
     const validItems = items.filter((i) => i.materialId && (parseFloat(i.quantity) || 0) > 0);
     if (validItems.length === 0) {
-      setError('Please add at least one material with quantity > 0.');
+      setError(tr('Add at least one material'));
       return;
     }
 
@@ -221,7 +227,7 @@ export default function NewSaleScreen() {
       const result = await api.createSale(payload);
       router.replace(`/sales/${result._id}`);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create sale invoice.');
+      setError(tr(getErrorMessage(err, 'The bill was not saved')));
     } finally {
       setLoading(false);
     }
@@ -230,8 +236,7 @@ export default function NewSaleScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title="Create New Bill"
-        subtitle="नई बिक्री बिल • Rapid Counter Billing"
+        title={tr('New bill')}
         showBack
         onBackPress={() => router.back()}
       />
@@ -253,13 +258,13 @@ export default function NewSaleScreen() {
           {/* Section 1: Customer Selection */}
           <GlassCard style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>1. Customer Details (ग्राहक)</Text>
+              <Text style={styles.sectionTitle}>{tr('Customer')}</Text>
               <TouchableOpacity
                 onPress={() => setShowAddCustomerModal(true)}
                 style={styles.inlineActionBtn}
               >
                 <Ionicons name="person-add-outline" size={16} color={Colors.primaryLight} />
-                <Text style={styles.inlineActionText}>+ New Customer</Text>
+                <Text style={styles.inlineActionText}>{tr('New customer')}</Text>
               </TouchableOpacity>
             </View>
 
@@ -271,7 +276,7 @@ export default function NewSaleScreen() {
                     {selectedCustomer.mobile} {selectedCustomer.village ? `• ${selectedCustomer.village}` : ''}
                   </Text>
                   <Text style={styles.selectedCustBalance}>
-                    Current Khata:{' '}
+                    {tr('Khata now:')}{' '}
                     <Text
                       style={{
                         color: selectedCustomer.currentBalance > 0 ? Colors.danger : Colors.success,
@@ -286,14 +291,14 @@ export default function NewSaleScreen() {
                   onPress={() => setSelectedCustomerId('')}
                   style={styles.changeCustBtn}
                 >
-                  <Text style={styles.changeCustText}>Change</Text>
+                  <Text style={styles.changeCustText}>{tr('Change')}</Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <View>
                 <GlassInput
-                  label="Search Customer (ग्राहक खोजें)"
-                  placeholder="Enter name, phone or village..."
+                  label={tr('Search customer')}
+                  placeholder={tr('Search name, mobile or village')}
                   value={customerSearch}
                   onChangeText={setCustomerSearch}
                   leftIcon="search-outline"
@@ -317,10 +322,10 @@ export default function NewSaleScreen() {
           {/* Section 2: Items Builder */}
           <GlassCard style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>2. Materials & Rates (सामान एवं दर)</Text>
+              <Text style={styles.sectionTitle}>{tr('Materials and rates')}</Text>
               <TouchableOpacity onPress={handleAddItem} style={styles.inlineActionBtn}>
                 <Ionicons name="add-circle-outline" size={18} color={Colors.primaryLight} />
-                <Text style={styles.inlineActionText}>+ Add Material</Text>
+                <Text style={styles.inlineActionText}>{tr('Add item')}</Text>
               </TouchableOpacity>
             </View>
 
@@ -330,7 +335,7 @@ export default function NewSaleScreen() {
               return (
                 <View key={index} style={styles.itemRowContainer}>
                   <View style={styles.itemHeader}>
-                    <Text style={styles.itemIndexLabel}>Item #{index + 1}</Text>
+                    <Text style={styles.itemIndexLabel}>{tr('Item')} #{index + 1}</Text>
                     {items.length > 1 && (
                       <TouchableOpacity onPress={() => handleRemoveItem(index)}>
                         <Ionicons name="trash-outline" size={18} color={Colors.danger} />
@@ -339,7 +344,7 @@ export default function NewSaleScreen() {
                   </View>
 
                   {/* Material Picker */}
-                  <Text style={styles.inputLabel}>Select Material</Text>
+                  <Text style={styles.inputLabel}>{tr('Choose material')}</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.materialChipsScroll}>
                     {materials.map((m: any) => {
                       const selected = item.materialId === m._id;
@@ -350,10 +355,10 @@ export default function NewSaleScreen() {
                           style={[styles.matChip, selected && styles.matChipActive]}
                         >
                           <Text style={[styles.matChipText, selected && styles.matChipTextActive]}>
-                            {m.name}
+                            {tr.material(m)}
                           </Text>
                           <Text style={[styles.matChipStock, selected && styles.matChipStockActive]}>
-                            {m.currentStock} {m.defaultUnit}
+                            {m.currentStock} {tr(m.defaultUnit)}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -364,7 +369,7 @@ export default function NewSaleScreen() {
                   <View style={styles.tripleInputRow}>
                     <View style={{ flex: 1.2 }}>
                       <GlassInput
-                        label="Quantity"
+                        label={tr('Quantity')}
                         value={item.quantity}
                         onChangeText={(val) => handleUpdateItem(index, 'quantity', val)}
                         keyboardType="decimal-pad"
@@ -372,14 +377,14 @@ export default function NewSaleScreen() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <GlassInput
-                        label="Unit"
+                        label={tr('Unit')}
                         value={item.unit}
                         onChangeText={(val) => handleUpdateItem(index, 'unit', val)}
                       />
                     </View>
                     <View style={{ flex: 1.4 }}>
                       <GlassInput
-                        label="Rate (₹)"
+                        label={tr('Rate (₹)')}
                         value={item.rate}
                         onChangeText={(val) => handleUpdateItem(index, 'rate', val)}
                         keyboardType="decimal-pad"
@@ -388,8 +393,8 @@ export default function NewSaleScreen() {
                   </View>
 
                   <View style={styles.lineTotalRow}>
-                    <Text style={styles.lineTotalLabel}>Line Total:</Text>
-                    <Text style={styles.lineTotalValue}>₹{lineTotal.toFixed(2)}</Text>
+                    <Text style={styles.lineTotalLabel}>{tr('Line total:')}</Text>
+                    <Text style={styles.lineTotalValue}>{formatCurrency(Math.round(lineTotal * 100))}</Text>
                   </View>
                 </View>
               );
@@ -398,11 +403,11 @@ export default function NewSaleScreen() {
 
           {/* Section 3: Extra Charges & Discount */}
           <GlassCard style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>3. Transport & Discount (भाड़ा / छूट)</Text>
+            <Text style={styles.sectionTitle}>{tr('Transport & discount')}</Text>
             <View style={styles.doubleInputRow}>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label="Discount / छूट (₹)"
+                  label={tr('Discount (₹)')}
                   value={discountRupees}
                   onChangeText={setDiscountRupees}
                   keyboardType="decimal-pad"
@@ -410,7 +415,7 @@ export default function NewSaleScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label="Transport / भाड़ा (₹)"
+                  label={tr('Transport (₹)')}
                   value={transportRupees}
                   onChangeText={setTransportRupees}
                   keyboardType="decimal-pad"
@@ -422,27 +427,27 @@ export default function NewSaleScreen() {
           {/* Section 4: Split Payment Calculator */}
           <GlassCard style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>4. Payment Split (भुगतान)</Text>
-              <Text style={styles.grandTotalBanner}>Total: ₹{grandTotalRupees.toFixed(2)}</Text>
+              <Text style={styles.sectionTitle}>{tr('Payment')}</Text>
+              <Text style={styles.grandTotalBanner}>{tr('Total:')} {formatCurrency(Math.round(grandTotalRupees * 100))}</Text>
             </View>
 
             {/* Quick Presets */}
             <View style={styles.presetsRow}>
               <TouchableOpacity onPress={handlePresetFullCash} style={styles.presetChip}>
-                <Text style={styles.presetChipText}>Full Cash</Text>
+                <Text style={styles.presetChipText}>{tr('Full cash')}</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={handlePresetFullUPI} style={styles.presetChip}>
-                <Text style={styles.presetChipText}>Full UPI</Text>
+                <Text style={styles.presetChipText}>{tr('Full UPI')}</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={handlePresetFullCredit} style={styles.presetChip}>
-                <Text style={styles.presetChipText}>Full Udhar (बाकी)</Text>
+                <Text style={styles.presetChipText}>{tr('Full udhar')}</Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.doubleInputRow}>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label="Cash Paid (नकद) ₹"
+                  label={tr('Cash paid (₹)')}
                   value={cashPaidRupees}
                   onChangeText={setCashPaidRupees}
                   keyboardType="decimal-pad"
@@ -450,7 +455,7 @@ export default function NewSaleScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label="UPI Paid (ऑनलाइन) ₹"
+                  label={tr('UPI paid (₹)')}
                   value={upiPaidRupees}
                   onChangeText={setUpiPaidRupees}
                   keyboardType="decimal-pad"
@@ -458,10 +463,12 @@ export default function NewSaleScreen() {
               </View>
             </View>
 
+            {upiPaid > 0 && <PayQr amount={Math.round(upiPaid * 100)} />}
+
             {upiPaid > 0 && (
               <GlassInput
-                label="UPI Ref / UTR # (Optional)"
-                placeholder="e.g. UPI/2611/..."
+                label={tr('UPI reference (optional)')}
+                placeholder={tr('e.g. UPI/2611/...')}
                 value={upiRefNumber}
                 onChangeText={setUpiRefNumber}
               />
@@ -469,14 +476,14 @@ export default function NewSaleScreen() {
 
             {/* Live Remaining Balance Due Banner */}
             <View style={styles.remainingDueBox}>
-              <Text style={styles.remainingDueLabel}>Remaining to Customer Khata (बाकी):</Text>
+              <Text style={styles.remainingDueLabel}>{tr('Goes to khata:')}</Text>
               <Text
                 style={[
                   styles.remainingDueValue,
                   { color: remainingDueRupees > 0 ? Colors.danger : Colors.success },
                 ]}
               >
-                ₹{remainingDueRupees.toFixed(2)}
+                {formatCurrency(Math.round(remainingDueRupees * 100))}
               </Text>
             </View>
           </GlassCard>
@@ -485,9 +492,9 @@ export default function NewSaleScreen() {
           <GlassCard style={styles.sectionCard}>
             <View style={styles.toggleRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.toggleTitle}>Auto-deduct Stock (स्टॉक घटाएं)</Text>
+                <Text style={styles.toggleTitle}>{tr('Reduce stock now')}</Text>
                 <Text style={styles.toggleSubtitle}>
-                  Immediately decrement stock on billing (recommended for counter sales)
+                  {tr('Turn off if goods go later with a challan.')}
                 </Text>
               </View>
               <Switch
@@ -498,8 +505,8 @@ export default function NewSaleScreen() {
             </View>
 
             <GlassInput
-              label="Notes / Delivery Address (विवरण)"
-              placeholder="e.g. Near Shiv Mandir, Vehicle BR-01-..."
+              label={tr('Notes or delivery address')}
+              placeholder={tr('e.g. Near Shiv Mandir, Vehicle BR-01-...')}
               value={notes}
               onChangeText={setNotes}
             />
@@ -507,7 +514,7 @@ export default function NewSaleScreen() {
 
           {/* Sticky Bottom Bill Generation Button */}
           <GlassButton
-            title={`Generate Bill (₹${grandTotalRupees.toFixed(2)})`}
+            title={`${tr('Save bill')} (${formatCurrency(Math.round(grandTotalRupees * 100))})`}
             variant="primary"
             size="lg"
             loading={loading}
@@ -522,34 +529,34 @@ export default function NewSaleScreen() {
         <View style={styles.modalOverlay}>
           <GlassCard style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>+ Quick Add Customer</Text>
+              <Text style={styles.modalTitle}>{tr('New customer')}</Text>
               <TouchableOpacity onPress={() => setShowAddCustomerModal(false)}>
                 <Ionicons name="close" size={24} color={Colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             <GlassInput
-              label="Customer Name *"
-              placeholder="e.g. Rajesh Kumar"
+              label={tr('Customer name *')}
+              placeholder={tr('e.g. Rajesh Kumar')}
               value={newCustName}
               onChangeText={setNewCustName}
             />
             <GlassInput
-              label="Mobile Number *"
-              placeholder="10-digit number"
+              label={tr('Mobile number *')}
+              placeholder={tr('10-digit mobile number')}
               value={newCustMobile}
               onChangeText={setNewCustMobile}
               keyboardType="phone-pad"
             />
             <GlassInput
-              label="Village / Colony"
-              placeholder="e.g. Rampur"
+              label={tr('Village / area')}
+              placeholder={tr('e.g. Rampur')}
               value={newCustVillage}
               onChangeText={setNewCustVillage}
             />
 
             <GlassButton
-              title="Save & Select Customer"
+              title={tr('Save customer')}
               variant="primary"
               size="md"
               loading={creatingCustomer}
@@ -568,7 +575,7 @@ const styles = StyleSheet.create({
   container: { padding: Spacing.md, paddingBottom: 100 },
   errorCard: { padding: Spacing.md, marginBottom: Spacing.md },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  errorText: { color: Colors.danger, fontSize: 13, flex: 1 },
+  errorText: { color: Colors.danger, fontSize: 15, flex: 1 },
   sectionCard: { padding: Spacing.md, marginBottom: Spacing.md },
   sectionHeader: {
     flexDirection: 'row',
@@ -576,9 +583,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Spacing.sm,
   },
-  sectionTitle: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700' },
+  sectionTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
   inlineActionBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  inlineActionText: { color: Colors.primaryLight, fontSize: 13, fontWeight: '600' },
+  inlineActionText: { color: Colors.primaryLight, fontSize: 15, fontWeight: '600' },
   selectedCustomerBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -588,16 +595,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
   },
-  selectedCustName: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
-  selectedCustMobile: { color: Colors.textSecondary, fontSize: 13, marginTop: 2 },
-  selectedCustBalance: { color: Colors.textMuted, fontSize: 12, marginTop: 4 },
+  selectedCustName: { color: Colors.textPrimary, fontSize: 17, fontWeight: '700' },
+  selectedCustMobile: { color: Colors.textSecondary, fontSize: 15, marginTop: 2 },
+  selectedCustBalance: { color: Colors.textMuted, fontSize: 14, marginTop: 4 },
   changeCustBtn: {
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: BorderRadius.sm,
     backgroundColor: Colors.surfaceBorder,
   },
-  changeCustText: { color: Colors.textPrimary, fontSize: 12, fontWeight: '600' },
+  changeCustText: { color: Colors.textPrimary, fontSize: 14, fontWeight: '600' },
   custChipsScroll: { marginTop: Spacing.sm },
   custChip: {
     backgroundColor: Colors.surfaceLight,
@@ -608,8 +615,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     marginRight: Spacing.sm,
   },
-  custChipName: { color: Colors.textPrimary, fontSize: 13, fontWeight: '600' },
-  custChipVillage: { color: Colors.textMuted, fontSize: 11 },
+  custChipName: { color: Colors.textPrimary, fontSize: 15, fontWeight: '600' },
+  custChipVillage: { color: Colors.textMuted, fontSize: 13 },
   itemRowContainer: {
     backgroundColor: Colors.surfaceLight,
     borderRadius: BorderRadius.md,
@@ -619,8 +626,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   itemHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: Spacing.xs },
-  itemIndexLabel: { color: Colors.primaryLight, fontSize: 13, fontWeight: '700' },
-  inputLabel: { color: Colors.textSecondary, fontSize: 12, marginBottom: 4 },
+  itemIndexLabel: { color: Colors.primaryLight, fontSize: 15, fontWeight: '700' },
+  inputLabel: { color: Colors.textSecondary, fontSize: 14, marginBottom: 4 },
   materialChipsScroll: { marginBottom: Spacing.sm },
   matChip: {
     backgroundColor: Colors.surface,
@@ -632,9 +639,9 @@ const styles = StyleSheet.create({
     marginRight: Spacing.sm,
   },
   matChipActive: { backgroundColor: Colors.primaryGlass, borderColor: Colors.primary },
-  matChipText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '600' },
+  matChipText: { color: Colors.textSecondary, fontSize: 15, fontWeight: '600' },
   matChipTextActive: { color: Colors.primaryLight },
-  matChipStock: { color: Colors.textMuted, fontSize: 10, marginTop: 2 },
+  matChipStock: { color: Colors.textMuted, fontSize: 13, marginTop: 2 },
   matChipStockActive: { color: Colors.primaryLight },
   tripleInputRow: { flexDirection: 'row', gap: Spacing.xs },
   doubleInputRow: { flexDirection: 'row', gap: Spacing.sm },
@@ -645,9 +652,9 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: Spacing.xs,
   },
-  lineTotalLabel: { color: Colors.textMuted, fontSize: 12 },
-  lineTotalValue: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700' },
-  grandTotalBanner: { color: Colors.primaryLight, fontSize: 15, fontWeight: '700' },
+  lineTotalLabel: { color: Colors.textMuted, fontSize: 14 },
+  lineTotalValue: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  grandTotalBanner: { color: Colors.primaryLight, fontSize: 16, fontWeight: '700' },
   presetsRow: { flexDirection: 'row', gap: Spacing.xs, marginBottom: Spacing.sm },
   presetChip: {
     flex: 1,
@@ -658,7 +665,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     alignItems: 'center',
   },
-  presetChipText: { color: Colors.textSecondary, fontSize: 11, fontWeight: '600' },
+  presetChipText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '600' },
   remainingDueBox: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -668,11 +675,11 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     marginTop: Spacing.sm,
   },
-  remainingDueLabel: { color: Colors.textSecondary, fontSize: 13, fontWeight: '500' },
-  remainingDueValue: { fontSize: 16, fontWeight: '700' },
+  remainingDueLabel: { color: Colors.textSecondary, fontSize: 15, fontWeight: '500' },
+  remainingDueValue: { fontSize: 17, fontWeight: '700' },
   toggleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md },
-  toggleTitle: { color: Colors.textPrimary, fontSize: 14, fontWeight: '600' },
-  toggleSubtitle: { color: Colors.textMuted, fontSize: 12, marginTop: 2 },
+  toggleTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '600' },
+  toggleSubtitle: { color: Colors.textMuted, fontSize: 14, marginTop: 2 },
   submitBtn: { marginTop: Spacing.sm, marginBottom: Spacing.xl },
   modalOverlay: {
     position: 'absolute',
@@ -685,7 +692,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: Spacing.lg,
   },
-  modalContent: { width: '100%', padding: Spacing.lg },
+  modalContent: { backgroundColor: '#FFFFFF', width: '100%', padding: Spacing.lg },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -1,14 +1,13 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  TextInput,
   RefreshControl,
   ScrollView,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -19,10 +18,12 @@ import { GlassCard } from '../../components/glass/GlassCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { formatCurrency, AmountDisplay } from '../../components/common/AmountDisplay';
 import { api } from '../../services/api';
+import { useTr } from '../../i18n/useTr';
 
 type TabView = 'catalog' | 'movements';
 
 export default function StockTabScreen() {
+  const tr = useTr();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabView>('catalog');
   const [search, setSearch] = useState('');
@@ -84,10 +85,9 @@ export default function StockTabScreen() {
         <GlassCard style={styles.card}>
           <View style={styles.cardTop}>
             <View style={styles.nameContainer}>
-              <Text style={styles.materialName}>{item.name}</Text>
-              {item.hindiName && <Text style={styles.hindiName}>{item.hindiName}</Text>}
+              <Text style={styles.materialName}>{tr.material(item)}</Text>
               <View style={styles.metaRow}>
-                <StatusBadge label={item.categoryName} variant="info" />
+                <StatusBadge label={tr(item.categoryName)} variant="info" />
                 {item.brand && <Text style={styles.brandText}>• {item.brand}</Text>}
               </View>
             </View>
@@ -105,27 +105,27 @@ export default function StockTabScreen() {
                     isLowStock ? { color: Colors.danger } : { color: Colors.success },
                   ]}
                 >
-                  {item.currentStock} {item.defaultUnit}
+                  {item.currentStock} {tr(item.defaultUnit)}
                 </Text>
               </View>
               <Text style={styles.stockStatusText}>
-                {isLowStock ? 'Low Stock (कम)' : 'In Stock (उपलब्ध)'}
+                {isLowStock ? tr('Low') : tr('In stock')}
               </Text>
             </View>
           </View>
 
           <View style={styles.pricingRow}>
             <View style={styles.priceItem}>
-              <Text style={styles.priceLabel}>Selling Rate (बिक्री दर):</Text>
+              <Text style={styles.priceLabel}>{tr('Selling rate:')}</Text>
               <Text style={styles.sellingRateText}>
-                {formatCurrency(item.sellingRate)} / {item.defaultUnit}
+                {formatCurrency(item.sellingRate)} / {tr(item.defaultUnit)}
               </Text>
             </View>
 
             <View style={styles.priceItem}>
-              <Text style={styles.priceLabel}>Purchase Rate (खरीद दर):</Text>
+              <Text style={styles.priceLabel}>{tr('Buying rate:')}</Text>
               <Text style={styles.purchaseRateText}>
-                {formatCurrency(item.purchaseRate)} / {item.defaultUnit}
+                {formatCurrency(item.purchaseRate)} / {tr(item.defaultUnit)}
               </Text>
             </View>
           </View>
@@ -142,7 +142,7 @@ export default function StockTabScreen() {
       'ADJUSTMENT_ADD',
     ].includes(item.movementType);
 
-    const dateStr = new Date(item.date).toLocaleDateString('en-IN', {
+    const dateStr = new Date(item.date).toLocaleDateString(tr.locale, {
       day: '2-digit',
       month: 'short',
       hour: '2-digit',
@@ -161,8 +161,8 @@ export default function StockTabScreen() {
           </View>
 
           <View style={styles.movementDetails}>
-            <Text style={styles.movementMatName}>{item.materialName}</Text>
-            <Text style={styles.movementReason}>{item.reason || item.movementType}</Text>
+            <Text style={styles.movementMatName}>{tr(item.materialName)}</Text>
+            <Text style={styles.movementReason}>{tr(item.reason || item.movementType)}</Text>
             <Text style={styles.movementDate}>{dateStr}</Text>
           </View>
 
@@ -173,7 +173,7 @@ export default function StockTabScreen() {
                 isAddition ? { color: Colors.success } : { color: Colors.danger },
               ]}
             >
-              {isAddition ? `+${item.quantity}` : `-${item.quantity}`} {item.unit}
+              {isAddition ? `+${item.quantity}` : `-${item.quantity}`} {tr(item.unit)}
             </Text>
             <Text style={styles.stockTransition}>
               {item.previousStock} → {item.newStock}
@@ -187,8 +187,7 @@ export default function StockTabScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title="Stock & Inventory"
-        subtitle="स्टॉक, सामग्री एवं माल आवक"
+        title={tr('Stock & inventory')}
       />
 
       <View style={styles.container}>
@@ -196,7 +195,7 @@ export default function StockTabScreen() {
         <GlassCard variant="highlight" style={styles.overviewCard}>
           <View style={styles.overviewRow}>
             <View style={styles.overviewCol}>
-              <Text style={styles.overviewLabel}>Inventory Valuation (स्टॉक मूल्य)</Text>
+              <Text style={styles.overviewLabel}>{tr('Stock value')}</Text>
               <AmountDisplay
                 amountInPaise={overview?.totalValuation || 0}
                 size="lg"
@@ -204,9 +203,9 @@ export default function StockTabScreen() {
               />
             </View>
             <View style={styles.overviewColRight}>
-              <Text style={styles.overviewLabel}>Low Stock Items</Text>
+              <Text style={styles.overviewLabel}>{tr('Low stock items')}</Text>
               <StatusBadge
-                label={`${overview?.lowStockCount || 0} Items Alert`}
+                label={`${overview?.lowStockCount || 0} ${tr('Low')}`}
                 variant={overview?.lowStockCount ? 'warning' : 'success'}
               />
             </View>
@@ -219,7 +218,7 @@ export default function StockTabScreen() {
               onPress={() => router.push('/purchases/add')}
             >
               <Ionicons name="cart" size={15} color={Colors.primaryLight} />
-              <Text style={styles.actionShortcutText}>+ Inward Purchase (माल आवक)</Text>
+              <Text style={styles.actionShortcutText}>{tr('Purchase')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -228,7 +227,7 @@ export default function StockTabScreen() {
             >
               <Ionicons name="swap-vertical" size={15} color={Colors.warning} />
               <Text style={[styles.actionShortcutText, { color: Colors.warning }]}>
-                Adjust Stock (सुधार)
+                {tr('Adjust')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -241,7 +240,7 @@ export default function StockTabScreen() {
             onPress={() => setActiveTab('catalog')}
           >
             <Text style={[styles.segmentText, activeTab === 'catalog' && styles.segmentTextActive]}>
-              Material Catalog (सामग्री सूची)
+              {tr('Materials')}
             </Text>
           </TouchableOpacity>
 
@@ -250,7 +249,7 @@ export default function StockTabScreen() {
             onPress={() => setActiveTab('movements')}
           >
             <Text style={[styles.segmentText, activeTab === 'movements' && styles.segmentTextActive]}>
-              Stock Movements (आवक-जावक)
+              {tr('Stock history')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -261,7 +260,7 @@ export default function StockTabScreen() {
             <View style={styles.searchWrapper}>
               <Ionicons name="search" size={18} color={Colors.textMuted} style={styles.searchIcon} />
               <TextInput
-                placeholder="Search material, brand, or SKU..."
+                placeholder={tr('Search material or brand')}
                 placeholderTextColor={Colors.textMuted}
                 style={styles.searchInput}
                 value={search}
@@ -286,7 +285,7 @@ export default function StockTabScreen() {
                       onPress={() => setSelectedCategory(cat)}
                       activeOpacity={0.8}
                     >
-                      <Text style={[styles.catText, active && styles.catTextActive]}>{cat}</Text>
+                      <Text style={[styles.catText, active && styles.catTextActive]}>{cat === 'All' ? tr(cat) : tr.material(categories.find((c: any) => c.name === cat))}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -302,7 +301,7 @@ export default function StockTabScreen() {
                   color={lowStockOnly ? '#FFFFFF' : Colors.danger}
                 />
                 <Text style={[styles.lowStockText, lowStockOnly && styles.lowStockTextActive]}>
-                  Low
+                  {tr('Low')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -323,9 +322,9 @@ export default function StockTabScreen() {
               ListEmptyComponent={
                 <View style={styles.emptyContainer}>
                   <Ionicons name="cube-outline" size={48} color={Colors.textMuted} />
-                  <Text style={styles.emptyTitle}>No materials found</Text>
+                  <Text style={styles.emptyTitle}>{tr('No materials found')}</Text>
                   <Text style={styles.emptySubtitle}>
-                    Add construction materials to track rates and stock.
+                    {tr('Add materials to track rates and stock.')}
                   </Text>
                 </View>
               }
@@ -348,9 +347,9 @@ export default function StockTabScreen() {
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
                 <Ionicons name="swap-vertical-outline" size={48} color={Colors.textMuted} />
-                <Text style={styles.emptyTitle}>No stock movements yet</Text>
+                <Text style={styles.emptyTitle}>{tr('No stock history yet')}</Text>
                 <Text style={styles.emptySubtitle}>
-                  Stock changes from inward purchases, dispatches, and adjustments appear here.
+                  {tr('Purchases, sales and corrections appear here.')}
                 </Text>
               </View>
             }
@@ -365,7 +364,7 @@ export default function StockTabScreen() {
             activeOpacity={0.85}
           >
             <Ionicons name="add" size={24} color="#FFFFFF" />
-            <Text style={styles.fabText}>Add Material</Text>
+            <Text style={styles.fabText}>{tr('Add material')}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -388,7 +387,7 @@ const styles = StyleSheet.create({
   },
   overviewCol: { flex: 1 },
   overviewColRight: { alignItems: 'flex-end' },
-  overviewLabel: { color: Colors.textSecondary, fontSize: 11, marginBottom: 2 },
+  overviewLabel: { color: Colors.textSecondary, fontSize: 13, marginBottom: 2 },
   overviewActions: {
     flexDirection: 'row',
     gap: Spacing.sm,
@@ -400,16 +399,16 @@ const styles = StyleSheet.create({
   actionShortcut: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+    backgroundColor: Colors.tint,
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: BorderRadius.full,
     gap: 6,
   },
-  actionShortcutText: { color: Colors.primaryLight, fontSize: 12, fontWeight: '600' },
+  actionShortcutText: { color: Colors.primaryLight, fontSize: 14, fontWeight: '600' },
   segmentContainer: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: Colors.tint,
     borderRadius: BorderRadius.md,
     padding: 3,
     marginVertical: Spacing.sm,
@@ -425,7 +424,7 @@ const styles = StyleSheet.create({
   },
   segmentText: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
   },
   segmentTextActive: {
@@ -434,7 +433,7 @@ const styles = StyleSheet.create({
   searchWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+    backgroundColor: Colors.tint,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
@@ -445,7 +444,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     color: Colors.textPrimary,
-    fontSize: 14,
+    fontSize: 16,
     paddingVertical: 9,
   },
   filterBar: {
@@ -462,7 +461,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     paddingHorizontal: 10,
     borderRadius: BorderRadius.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: Colors.tint,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
   },
@@ -470,8 +469,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryGlass,
     borderColor: Colors.primaryLight,
   },
-  catText: { color: Colors.textSecondary, fontSize: 11, fontWeight: '500' },
-  catTextActive: { color: '#FFFFFF', fontWeight: '700' },
+  catText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '500' },
+  catTextActive: { color: Colors.primary, fontWeight: '700' },
   lowStockBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -484,7 +483,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   lowStockBtnActive: { backgroundColor: Colors.danger },
-  lowStockText: { color: Colors.danger, fontSize: 11, fontWeight: '600' },
+  lowStockText: { color: Colors.danger, fontSize: 13, fontWeight: '600' },
   lowStockTextActive: { color: '#FFFFFF' },
   listContent: { paddingBottom: 110 },
   card: { marginBottom: 10, padding: 12 },
@@ -495,43 +494,43 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   nameContainer: { flex: 1, marginRight: 8 },
-  materialName: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700' },
-  hindiName: { color: Colors.textSecondary, fontSize: 12, marginTop: 1 },
+  materialName: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  hindiName: { color: Colors.textSecondary, fontSize: 14, marginTop: 1 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  brandText: { color: Colors.textMuted, fontSize: 11 },
+  brandText: { color: Colors.textMuted, fontSize: 13 },
   stockCol: { alignItems: 'flex-end' },
   stockBadge: { paddingVertical: 3, paddingHorizontal: 8, borderRadius: BorderRadius.md, borderWidth: 1 },
   stockBadgeNormal: { backgroundColor: Colors.successGlass, borderColor: Colors.success },
   stockBadgeLow: { backgroundColor: Colors.dangerGlass, borderColor: Colors.danger },
-  stockQty: { fontSize: 12, fontWeight: '700' },
-  stockStatusText: { color: Colors.textMuted, fontSize: 9, marginTop: 3 },
+  stockQty: { fontSize: 14, fontWeight: '700' },
+  stockStatusText: { color: Colors.textMuted, fontSize: 13, marginTop: 3 },
   pricingRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: Colors.tint,
   },
   priceItem: { flex: 1 },
-  priceLabel: { color: Colors.textMuted, fontSize: 10 },
-  sellingRateText: { color: Colors.textPrimary, fontSize: 13, fontWeight: '700', marginTop: 1 },
-  purchaseRateText: { color: Colors.textSecondary, fontSize: 12, fontWeight: '600', marginTop: 1 },
+  priceLabel: { color: Colors.textMuted, fontSize: 13 },
+  sellingRateText: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700', marginTop: 1 },
+  purchaseRateText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '600', marginTop: 1 },
   movementCard: { marginBottom: 8, padding: 12 },
   movementRow: { flexDirection: 'row', alignItems: 'center' },
   movementIcon: { marginRight: 10 },
   movementDetails: { flex: 1 },
-  movementMatName: { color: Colors.textPrimary, fontSize: 14, fontWeight: '700' },
-  movementReason: { color: Colors.textSecondary, fontSize: 12, marginTop: 2 },
-  movementDate: { color: Colors.textMuted, fontSize: 10, marginTop: 2 },
+  movementMatName: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  movementReason: { color: Colors.textSecondary, fontSize: 14, marginTop: 2 },
+  movementDate: { color: Colors.textMuted, fontSize: 13, marginTop: 2 },
   movementQtyCol: { alignItems: 'flex-end' },
-  movementQty: { fontSize: 14, fontWeight: '700' },
-  stockTransition: { color: Colors.textMuted, fontSize: 10, marginTop: 2 },
+  movementQty: { fontSize: 16, fontWeight: '700' },
+  stockTransition: { color: Colors.textMuted, fontSize: 13, marginTop: 2 },
   emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60, gap: 8 },
-  emptyTitle: { color: Colors.textSecondary, fontSize: 15, fontWeight: '600' },
-  emptySubtitle: { color: Colors.textMuted, fontSize: 12, textAlign: 'center' },
+  emptyTitle: { color: Colors.textSecondary, fontSize: 16, fontWeight: '600' },
+  emptySubtitle: { color: Colors.textMuted, fontSize: 14, textAlign: 'center' },
   fab: {
     position: 'absolute',
-    bottom: 80,
+    bottom: 92,
     right: 20,
     flexDirection: 'row',
     alignItems: 'center',
@@ -542,5 +541,5 @@ const styles = StyleSheet.create({
     elevation: 8,
     gap: 6,
   },
-  fabText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+  fabText: { color: '#FFFFFF', fontWeight: '700', fontSize: 16 },
 });

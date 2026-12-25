@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   FlatList,
   TouchableOpacity,
   RefreshControl,
-  TextInput,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -19,10 +18,12 @@ import { GlassButton } from '../../components/glass/GlassButton';
 import { formatCurrency, AmountDisplay } from '../../components/common/AmountDisplay';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { api } from '../../services/api';
+import { useTr } from '../../i18n/useTr';
 
 type PaymentFilter = 'ALL' | 'UNPAID' | 'PARTIAL' | 'PAID';
 
 export default function SalesTab() {
+  const tr = useTr();
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('ALL');
@@ -48,7 +49,7 @@ export default function SalesTab() {
     const isPaid = item.paymentStatus === 'PAID';
     const isPartial = item.paymentStatus === 'PARTIAL';
     const itemsText = (item.items || [])
-      .map((i: any) => `${i.materialName} (${i.quantity} ${i.unit})`)
+      .map((i: any) => `${tr(i.materialName)} (${i.quantity} ${tr(i.unit)})`)
       .join(', ');
 
     return (
@@ -61,7 +62,7 @@ export default function SalesTab() {
             <View>
               <Text style={styles.invoiceNumber}>#{item.invoiceNumber}</Text>
               <Text style={styles.dateText}>
-                {new Date(item.saleDate).toLocaleDateString('en-IN', {
+                {new Date(item.saleDate).toLocaleDateString(tr.locale, {
                   day: 'numeric',
                   month: 'short',
                   year: 'numeric',
@@ -78,10 +79,10 @@ export default function SalesTab() {
               }
               label={
                 isPaid
-                  ? 'Paid (नकद)'
+                  ? tr('Paid')
                   : isPartial
-                  ? 'Partial (आंशिक)'
-                  : 'Unpaid (बाकी)'
+                  ? tr('Partial')
+                  : tr('Unpaid')
               }
             />
           </View>
@@ -93,20 +94,20 @@ export default function SalesTab() {
           </View>
 
           <Text style={styles.itemsSummary} numberOfLines={1}>
-            {itemsText || 'General construction supplies'}
+            {itemsText || tr('No items')}
           </Text>
 
           <View style={styles.cardFooter}>
             <View style={styles.amountCol}>
-              <Text style={styles.amountLabel}>Total Bill</Text>
+              <Text style={styles.amountLabel}>{tr('Total bill')}</Text>
               <AmountDisplay amount={item.grandTotal} size="sm" />
             </View>
             <View style={styles.amountCol}>
-              <Text style={styles.amountLabel}>Received</Text>
+              <Text style={styles.amountLabel}>{tr('Received')}</Text>
               <AmountDisplay amount={item.amountPaid} size="sm" color={Colors.success} />
             </View>
             <View style={styles.amountCol}>
-              <Text style={styles.amountLabel}>Balance Due</Text>
+              <Text style={styles.amountLabel}>{tr('Balance due')}</Text>
               <AmountDisplay
                 amount={item.balanceDue}
                 size="sm"
@@ -122,25 +123,24 @@ export default function SalesTab() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title="Sales & Billing"
-        subtitle="बिक्री एवं इनवॉइस • Retail Counter"
+        title={tr('Sales')}
       />
 
       <View style={styles.container}>
         {/* Metric Cards Banner */}
         <View style={styles.metricsRow}>
           <GlassCard style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Total Invoiced</Text>
+            <Text style={styles.metricLabel}>{tr('Total billed')}</Text>
             <Text style={styles.metricValue}>{formatCurrency(summary.totalInvoiced)}</Text>
           </GlassCard>
           <GlassCard style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Cash/UPI Recd.</Text>
+            <Text style={styles.metricLabel}>{tr('Received')}</Text>
             <Text style={[styles.metricValue, { color: Colors.success }]}>
               {formatCurrency(summary.totalPaid)}
             </Text>
           </GlassCard>
           <GlassCard style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Khata Due</Text>
+            <Text style={styles.metricLabel}>{tr('Due')}</Text>
             <Text style={[styles.metricValue, { color: Colors.danger }]}>
               {formatCurrency(summary.totalDue)}
             </Text>
@@ -150,15 +150,15 @@ export default function SalesTab() {
         {/* Quick Action Navigation Bar */}
         <View style={styles.actionBar}>
           <GlassButton
-            title="+ New Bill (नया बिल)"
+            title={tr('New bill')}
             variant="primary"
             size="md"
-            icon={<Ionicons name="receipt-outline" size={18} color="#FFF" />}
+            icon={<Ionicons name="receipt-outline" size={18} color={Colors.onGold} />}
             onPress={() => router.push('/sales/new')}
             style={styles.actionBtnPrimary}
           />
           <GlassButton
-            title="Estimates (कोटेशन)"
+            title={tr('Estimates')}
             variant="secondary"
             size="md"
             icon={<Ionicons name="document-text-outline" size={18} color={Colors.textPrimary} />}
@@ -171,7 +171,7 @@ export default function SalesTab() {
         <View style={styles.searchContainer}>
           <Ionicons name="search" size={18} color={Colors.textMuted} style={styles.searchIcon} />
           <TextInput
-            placeholder="Search invoice #, customer name or phone..."
+            placeholder={tr('Search bill, customer or phone')}
             placeholderTextColor={Colors.textMuted}
             value={search}
             onChangeText={setSearch}
@@ -189,10 +189,10 @@ export default function SalesTab() {
           {(['ALL', 'UNPAID', 'PARTIAL', 'PAID'] as PaymentFilter[]).map((filter) => {
             const active = paymentFilter === filter;
             const labelMap: Record<PaymentFilter, string> = {
-              ALL: 'All Bills',
-              UNPAID: 'Unpaid (बाकी)',
-              PARTIAL: 'Partial',
-              PAID: 'Paid (नकद)',
+              ALL: tr('All'),
+              UNPAID: tr('Unpaid'),
+              PARTIAL: tr('Partial'),
+              PAID: tr('Paid'),
             };
             return (
               <TouchableOpacity
@@ -227,12 +227,12 @@ export default function SalesTab() {
             !isLoading ? (
               <View style={styles.emptyContainer}>
                 <Ionicons name="receipt-outline" size={54} color={Colors.surfaceBorderStrong} />
-                <Text style={styles.emptyTitle}>No Invoices Found</Text>
+                <Text style={styles.emptyTitle}>{tr('No bills found')}</Text>
                 <Text style={styles.emptySubtitle}>
-                  {search ? 'Try adjusting your search criteria' : 'Create your first counter sale bill.'}
+                  {search ? tr('Try another search') : tr('Make your first bill.')}
                 </Text>
                 <GlassButton
-                  title="+ Create First Bill"
+                  title={tr('Create first bill')}
                   variant="primary"
                   size="sm"
                   onPress={() => router.push('/sales/new')}
@@ -252,8 +252,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: Spacing.md },
   metricsRow: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.sm },
   metricCard: { flex: 1, padding: Spacing.sm, alignItems: 'center' },
-  metricLabel: { color: Colors.textSecondary, fontSize: 11, fontWeight: '500' },
-  metricValue: { color: Colors.textPrimary, fontSize: 13, fontWeight: '700', marginTop: 3 },
+  metricLabel: { color: Colors.textSecondary, fontSize: 13, fontWeight: '500' },
+  metricValue: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700', marginTop: 3 },
   actionBar: { flexDirection: 'row', gap: Spacing.sm, marginVertical: Spacing.sm },
   actionBtnPrimary: { flex: 1.2 },
   actionBtnSecondary: { flex: 1 },
@@ -265,11 +265,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: BorderRadius.md,
     paddingHorizontal: Spacing.md,
-    height: 42,
+    minHeight: 46,
     marginBottom: Spacing.sm,
   },
   searchIcon: { marginRight: Spacing.sm },
-  searchInput: { flex: 1, color: Colors.textPrimary, fontSize: 14 },
+  searchInput: { flex: 1, color: Colors.textPrimary, fontSize: 16, paddingVertical: 10 },
   filterChipsRow: { flexDirection: 'row', gap: Spacing.xs, marginBottom: Spacing.sm },
   filterChip: {
     paddingVertical: 5,
@@ -283,17 +283,17 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryGlass,
     borderColor: Colors.primary,
   },
-  filterChipText: { color: Colors.textSecondary, fontSize: 11, fontWeight: '500' },
+  filterChipText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '500' },
   filterChipTextActive: { color: Colors.primaryLight, fontWeight: '700' },
   listContent: { paddingBottom: 100 },
   saleCard: { padding: Spacing.md, marginBottom: Spacing.sm },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  invoiceNumber: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700' },
-  dateText: { color: Colors.textMuted, fontSize: 11, marginTop: 2 },
+  invoiceNumber: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  dateText: { color: Colors.textMuted, fontSize: 13, marginTop: 2 },
   customerRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginVertical: 6 },
-  customerName: { color: Colors.textPrimary, fontSize: 14, fontWeight: '600' },
-  customerMobile: { color: Colors.textSecondary, fontSize: 12 },
-  itemsSummary: { color: Colors.textMuted, fontSize: 12, marginBottom: Spacing.sm },
+  customerName: { color: Colors.textPrimary, fontSize: 16, fontWeight: '600' },
+  customerMobile: { color: Colors.textSecondary, fontSize: 14 },
+  itemsSummary: { color: Colors.textMuted, fontSize: 14, marginBottom: Spacing.sm },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -302,9 +302,9 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.surfaceBorder,
   },
   amountCol: { alignItems: 'flex-start' },
-  amountLabel: { color: Colors.textMuted, fontSize: 10, textTransform: 'uppercase', marginBottom: 2 },
+  amountLabel: { color: Colors.textMuted, fontSize: 13, marginBottom: 2 },
   emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 50 },
-  emptyTitle: { color: Colors.textSecondary, fontSize: 16, fontWeight: '600', marginTop: Spacing.md },
-  emptySubtitle: { color: Colors.textMuted, fontSize: 13, marginTop: 4, textAlign: 'center' },
+  emptyTitle: { color: Colors.textSecondary, fontSize: 17, fontWeight: '600', marginTop: Spacing.md },
+  emptySubtitle: { color: Colors.textMuted, fontSize: 15, marginTop: 4, textAlign: 'center' },
   emptyBtn: { marginTop: Spacing.lg },
 });

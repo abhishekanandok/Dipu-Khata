@@ -1,12 +1,6 @@
 import { Redirect } from 'expo-router';
-import { useAuthStore } from '../store/authStore';
+import { useShop } from '../hooks/useShop';
 
 export default function EntryScreen() {
-  const { isAuthenticated } = useAuthStore();
-
-  if (isAuthenticated) {
-    return <Redirect href="/(tabs)" />;
-  }
-
-  return <Redirect href="/(auth)/login" />;
+  return <Redirect href={useShop() ? '/(tabs)' : '/setup'} />;
 }

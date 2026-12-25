@@ -1,7 +1,9 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, View } from 'react-native';
 import { Colors, Spacing } from '../../constants/theme';
+import { Icon } from '../common/Icon';
+import { Press } from '../common/Press';
+import { Text } from '../common/Text';
 
 interface GlassHeaderProps {
   title: string;
@@ -11,62 +13,45 @@ interface GlassHeaderProps {
   rightAction?: React.ReactNode;
 }
 
-export const GlassHeader: React.FC<GlassHeaderProps> = ({
-  title,
-  subtitle,
-  showBack = false,
-  onBackPress,
-  rightAction,
-}) => {
-  return (
-    <View style={styles.header}>
-      {showBack && onBackPress && (
-        <TouchableOpacity
-          onPress={onBackPress}
-          style={styles.backButton}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="arrow-back" size={22} color={Colors.textPrimary} />
-        </TouchableOpacity>
+export const GlassHeader = ({ title, subtitle, showBack, onBackPress, rightAction }: GlassHeaderProps) => (
+  <View style={styles.header}>
+    {showBack && onBackPress && (
+      <Press onPress={onBackPress} style={styles.back} accessibilityLabel="Back">
+        <Icon name="back" size={22} />
+      </Press>
+    )}
+    <View style={styles.titles}>
+      <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+        {title}
+      </Text>
+      {!!subtitle && (
+        <Text style={styles.subtitle} numberOfLines={1}>
+          {subtitle}
+        </Text>
       )}
-      <View style={styles.titleArea}>
-        <Text style={styles.title}>{title}</Text>
-        {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
-      </View>
-      {rightAction && <View style={styles.actionArea}>{rightAction}</View>}
     </View>
-  );
-};
+    {rightAction}
+  </View>
+);
 
 const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Spacing.md,
+    gap: Spacing.md,
+    paddingVertical: 10,
     paddingHorizontal: Spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.surfaceBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
   },
-  backButton: {
-    marginRight: Spacing.sm,
-    padding: 4,
+  back: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    boxShadow: '0 3px 10px rgba(7, 38, 47, 0.12)',
   },
-  titleArea: {
-    flex: 1,
-  },
-  title: {
-    color: Colors.textPrimary,
-    fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  subtitle: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    marginTop: 2,
-  },
-  actionArea: {
-    marginLeft: Spacing.md,
-  },
+  titles: { flex: 1 },
+  title: { fontSize: 24, lineHeight: 30, fontWeight: '600' },
+  subtitle: { color: Colors.textSecondary, fontSize: 15 },
 });

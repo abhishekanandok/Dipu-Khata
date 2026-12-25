@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
 } from 'react-native';
+import { Text } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -17,8 +17,10 @@ import { GlassHeader } from '../../components/glass/GlassHeader';
 import { GlassCard } from '../../components/glass/GlassCard';
 import { AmountDisplay, formatCurrency } from '../../components/common/AmountDisplay';
 import { api } from '../../services/api';
+import { useTr } from '../../i18n/useTr';
 
 export default function DailyCashBookScreen() {
+  const tr = useTr();
   const router = useRouter();
 
   const [selectedDate, setSelectedDate] = useState<string>(() => {
@@ -54,8 +56,7 @@ export default function DailyCashBookScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title="Daily Cash Book"
-        subtitle="दैनिक रोकड़ बही • Cash Drawer & Digital Reconciliation"
+        title={tr('Daily cash book')}
         showBack
         onBackPress={() => router.back()}
       />
@@ -81,7 +82,7 @@ export default function DailyCashBookScreen() {
           <TouchableOpacity onPress={handleToday} style={styles.dateCenter}>
             <Ionicons name="calendar-outline" size={16} color={Colors.primaryLight} />
             <Text style={styles.dateText}>
-              {new Date(selectedDate).toLocaleDateString('en-IN', {
+              {new Date(selectedDate).toLocaleDateString(tr.locale, {
                 weekday: 'short',
                 day: 'numeric',
                 month: 'short',
@@ -98,18 +99,18 @@ export default function DailyCashBookScreen() {
         {isLoading || !cashBook ? (
           <View style={styles.loadingBox}>
             <ActivityIndicator size="large" color={Colors.primary} />
-            <Text style={styles.loadingText}>Reconciling daily transactions...</Text>
+            <Text style={styles.loadingText}>{tr('Loading...')}</Text>
           </View>
         ) : (
           <View>
             {/* Grand Total Inflow Banner */}
             <GlassCard variant="highlight" style={styles.grandCard}>
-              <Text style={styles.grandLabel}>Total Inflow Today (कुल प्राप्त)</Text>
+              <Text style={styles.grandLabel}>{tr('Total received')}</Text>
               <Text style={styles.grandAmount}>
                 {formatCurrency(cashBook.summary.totalInflow)}
               </Text>
               <Text style={styles.grandCount}>
-                Across {cashBook.summary.transactionsCount} transaction(s) recorded
+                {tr('Entries:')} {cashBook.summary.transactionsCount}
               </Text>
             </GlassCard>
 
@@ -119,26 +120,25 @@ export default function DailyCashBookScreen() {
               <GlassCard style={styles.halfCard}>
                 <View style={styles.cardTopRow}>
                   <Ionicons name="cash" size={22} color={Colors.success} />
-                  <Text style={styles.boxTitle}>Cash in Drawer</Text>
+                  <Text style={styles.boxTitle}>{tr('Cash in drawer')}</Text>
                 </View>
-                <Text style={styles.boxHindi}>गल्ला (नकद रोकड़)</Text>
 
                 <View style={styles.statLine}>
-                  <Text style={styles.statLabel}>Counter Sales</Text>
+                  <Text style={styles.statLabel}>{tr('From bills')}</Text>
                   <Text style={styles.statValue}>
                     {formatCurrency(cashBook.cashDrawer.cashSales)}
                   </Text>
                 </View>
 
                 <View style={styles.statLine}>
-                  <Text style={styles.statLabel}>Debt Collections</Text>
+                  <Text style={styles.statLabel}>{tr('From khata')}</Text>
                   <Text style={styles.statValue}>
                     {formatCurrency(cashBook.cashDrawer.cashCollections)}
                   </Text>
                 </View>
 
                 <View style={styles.boxTotalRow}>
-                  <Text style={styles.boxTotalLabel}>Total Cash:</Text>
+                  <Text style={styles.boxTotalLabel}>{tr('Total cash:')}</Text>
                   <AmountDisplay
                     amount={cashBook.cashDrawer.totalCashInflow}
                     size="md"
@@ -151,26 +151,25 @@ export default function DailyCashBookScreen() {
               <GlassCard style={styles.halfCard}>
                 <View style={styles.cardTopRow}>
                   <Ionicons name="phone-portrait" size={22} color={Colors.info} />
-                  <Text style={styles.boxTitle}>UPI & Online</Text>
+                  <Text style={styles.boxTitle}>{tr('UPI & online')}</Text>
                 </View>
-                <Text style={styles.boxHindi}>बैंक एवं यूपीआई</Text>
 
                 <View style={styles.statLine}>
-                  <Text style={styles.statLabel}>UPI Sales</Text>
+                  <Text style={styles.statLabel}>{tr('From bills')}</Text>
                   <Text style={styles.statValue}>
                     {formatCurrency(cashBook.digitalAccounts.upiSales)}
                   </Text>
                 </View>
 
                 <View style={styles.statLine}>
-                  <Text style={styles.statLabel}>UPI Collections</Text>
+                  <Text style={styles.statLabel}>{tr('From khata')}</Text>
                   <Text style={styles.statValue}>
                     {formatCurrency(cashBook.digitalAccounts.upiCollections)}
                   </Text>
                 </View>
 
                 <View style={styles.boxTotalRow}>
-                  <Text style={styles.boxTotalLabel}>Total UPI:</Text>
+                  <Text style={styles.boxTotalLabel}>{tr('Total UPI:')}</Text>
                   <AmountDisplay
                     amount={cashBook.digitalAccounts.totalDigitalInflow}
                     size="md"
@@ -181,15 +180,21 @@ export default function DailyCashBookScreen() {
             </View>
 
             {/* Inflows Transaction Stream */}
-            <Text style={styles.streamHeading}>Today's Inflow Stream (प्राप्ति विवरण)</Text>
+            <Text style={styles.streamHeading}>{tr('Money in and out')}</Text>
 
             {cashBook.transactions.length === 0 ? (
               <GlassCard style={styles.emptyCard}>
-                <Text style={styles.emptyText}>No cash or UPI inflows recorded on this date.</Text>
+                <Text style={styles.emptyText}>{tr('No money in or out on this date.')}</Text>
               </GlassCard>
             ) : (
               cashBook.transactions.map((tx: any, idx: number) => {
                 const isCash = tx.method === 'CASH';
+                const isExpense = tx.type === 'EXPENSE_OUTFLOW';
+                const paper = isExpense
+                  ? `${tr('Expense')} #${tx.expenseNumber}`
+                  : tx.type === 'SALE_PAYMENT'
+                  ? `${tr('Bill')} #${tx.invoiceNumber}`
+                  : `${tr('Receipt')} #${tx.paymentNumber}`;
 
                 return (
                   <GlassCard key={idx} style={styles.txCard}>
@@ -207,9 +212,9 @@ export default function DailyCashBookScreen() {
                         />
                       </View>
                       <View>
-                        <Text style={styles.txCustName}>{tx.customerName}</Text>
+                        <Text style={styles.txCustName}>{isExpense ? [tr(tx.category), tx.paidTo].filter(Boolean).join(', ') : tx.customerName}</Text>
                         <Text style={styles.txDesc}>
-                          {tx.type === 'SALE_PAYMENT' ? `Sale #${tx.invoiceNumber}` : `Receipt #${tx.paymentNumber}`} • {tx.method}
+                          {paper} • {tr(tx.method)}
                         </Text>
                       </View>
                     </View>
@@ -218,10 +223,10 @@ export default function DailyCashBookScreen() {
                       <AmountDisplay
                         amount={tx.amount}
                         size="md"
-                        color={isCash ? Colors.success : Colors.info}
+                        color={isExpense ? Colors.danger : isCash ? Colors.success : Colors.info}
                       />
                       <Text style={styles.txTime}>
-                        {new Date(tx.date).toLocaleTimeString('en-IN', {
+                        {new Date(tx.date).toLocaleTimeString(tr.locale, {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
@@ -254,25 +259,25 @@ const styles = StyleSheet.create({
   },
   dateNavBtn: { padding: 8 },
   dateCenter: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dateText: { color: Colors.textPrimary, fontSize: 14, fontWeight: '600' },
+  dateText: { color: Colors.textPrimary, fontSize: 16, fontWeight: '600' },
   loadingBox: { alignItems: 'center', paddingVertical: 60 },
-  loadingText: { color: Colors.textSecondary, marginTop: Spacing.md, fontSize: 14 },
+  loadingText: { color: Colors.textSecondary, marginTop: Spacing.md, fontSize: 16 },
   grandCard: { padding: Spacing.lg, alignItems: 'center', marginBottom: Spacing.md },
-  grandLabel: { color: Colors.textSecondary, fontSize: 13, fontWeight: '600' },
+  grandLabel: { color: Colors.textSecondary, fontSize: 15, fontWeight: '600' },
   grandAmount: { color: Colors.textPrimary, fontSize: 28, fontWeight: '800', marginVertical: 4 },
-  grandCount: { color: Colors.textMuted, fontSize: 12 },
+  grandCount: { color: Colors.textMuted, fontSize: 14 },
   splitRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md },
   halfCard: { flex: 1, padding: Spacing.md },
   cardTopRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  boxTitle: { color: Colors.textPrimary, fontSize: 14, fontWeight: '700' },
-  boxHindi: { color: Colors.textMuted, fontSize: 11, marginBottom: Spacing.sm },
+  boxTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  boxHindi: { color: Colors.textMuted, fontSize: 13, marginBottom: Spacing.sm },
   statLine: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 3,
   },
-  statLabel: { color: Colors.textSecondary, fontSize: 11 },
-  statValue: { color: Colors.textPrimary, fontSize: 12, fontWeight: '600' },
+  statLabel: { color: Colors.textSecondary, fontSize: 13 },
+  statValue: { color: Colors.textPrimary, fontSize: 14, fontWeight: '600' },
   boxTotalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -282,16 +287,15 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.xs,
     marginTop: Spacing.xs,
   },
-  boxTotalLabel: { color: Colors.textPrimary, fontSize: 12, fontWeight: '700' },
+  boxTotalLabel: { color: Colors.textPrimary, fontSize: 14, fontWeight: '700' },
   streamHeading: {
     color: Colors.textSecondary,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
-    textTransform: 'uppercase',
     marginBottom: Spacing.sm,
   },
   emptyCard: { padding: Spacing.lg, alignItems: 'center' },
-  emptyText: { color: Colors.textMuted, fontSize: 13 },
+  emptyText: { color: Colors.textMuted, fontSize: 15 },
   txCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -307,7 +311,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  txCustName: { color: Colors.textPrimary, fontSize: 14, fontWeight: '600' },
-  txDesc: { color: Colors.textMuted, fontSize: 11, marginTop: 2 },
-  txTime: { color: Colors.textMuted, fontSize: 10, marginTop: 2 },
+  txCustName: { color: Colors.textPrimary, fontSize: 16, fontWeight: '600' },
+  txDesc: { color: Colors.textMuted, fontSize: 13, marginTop: 2 },
+  txTime: { color: Colors.textMuted, fontSize: 13, marginTop: 2 },
 });
