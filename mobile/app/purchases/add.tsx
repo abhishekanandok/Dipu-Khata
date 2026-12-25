@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Text } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -17,8 +17,9 @@ import { GlassHeader } from '../../components/glass/GlassHeader';
 import { GlassCard } from '../../components/glass/GlassCard';
 import { GlassInput } from '../../components/glass/GlassInput';
 import { GlassButton } from '../../components/glass/GlassButton';
-import { formatCurrency, AmountDisplay } from '../../components/common/AmountDisplay';
+import { getErrorMessage } from '../../domain/errors';
 import { api } from '../../services/api';
+import { useTr } from '../../i18n/useTr';
 
 interface PurchaseLineItem {
   materialId: string;
@@ -29,6 +30,7 @@ interface PurchaseLineItem {
 }
 
 export default function AddPurchaseScreen() {
+  const tr = useTr();
   const router = useRouter();
 
   const [invoiceNumber, setInvoiceNumber] = useState(`PUR-${Date.now().toString().slice(-6)}`);
@@ -37,7 +39,6 @@ export default function AddPurchaseScreen() {
   const [otherCharges, setOtherCharges] = useState('0');
   const [amountPaid, setAmountPaid] = useState('0');
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'BANK' | 'UPI' | 'CREDIT'>('CREDIT');
-  const [notes, setNotes] = useState('');
 
   const [items, setItems] = useState<PurchaseLineItem[]>([
     { materialId: '', materialName: '', quantity: '1', unit: 'BAG', rate: '0' },
@@ -109,7 +110,7 @@ export default function AddPurchaseScreen() {
 
   const handleCreateSupplier = async () => {
     if (!newSupplierName.trim() || !newSupplierMobile.trim()) {
-      setError('Supplier name and mobile are required');
+      setError(tr('Supplier name and mobile are required'));
       return;
     }
     setSupplierLoading(true);
@@ -126,7 +127,7 @@ export default function AddPurchaseScreen() {
       setNewSupplierCompany('');
       setNewSupplierMobile('');
     } catch (err: any) {
-      setError(err.response?.data?.error?.message || 'Failed to create supplier');
+      setError(tr(getErrorMessage(err, 'The supplier was not saved')));
     } finally {
       setSupplierLoading(false);
     }
@@ -134,16 +135,16 @@ export default function AddPurchaseScreen() {
 
   const handleSubmit = async () => {
     if (!selectedSupplierId) {
-      setError('Please select a supplier');
+      setError(tr('Please choose a supplier'));
       return;
     }
     if (!invoiceNumber.trim()) {
-      setError('Invoice number is required');
+      setError(tr('Bill number is required'));
       return;
     }
     const validItems = items.filter((it) => it.materialId && parseFloat(it.quantity) > 0);
     if (validItems.length === 0) {
-      setError('Please select at least one material with quantity');
+      setError(tr('Add at least one material'));
       return;
     }
 
@@ -163,12 +164,11 @@ export default function AddPurchaseScreen() {
         otherCharges: Math.round(otherRupees * 100),
         amountPaid: Math.round(paidRupees * 100),
         paymentMethod,
-        notes: notes.trim() || undefined,
       });
 
       router.back();
     } catch (err: any) {
-      setError(err.response?.data?.error?.message || 'Failed to record purchase');
+      setError(tr(getErrorMessage(err, 'The purchase was not saved')));
     } finally {
       setLoading(false);
     }
@@ -177,13 +177,9 @@ export default function AddPurchaseScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title="Inward Purchase"
-        subtitle="नई माल आवक एवं खरीद बिल"
-        rightAction={
-          <TouchableOpacity onPress={() => router.back()}>
-            <Ionicons name="close" size={24} color={Colors.textPrimary} />
-          </TouchableOpacity>
-        }
+        title={tr('Stock purchase')}
+        showBack
+        onBackPress={() => router.back()}
       />
 
       <KeyboardAvoidingView
@@ -200,20 +196,21 @@ export default function AddPurchaseScreen() {
 
           {/* Supplier & Bill Details */}
           <GlassCard style={styles.card}>
-            <Text style={styles.cardTitle}>Supplier & Invoice Details</Text>
+            <Text style={styles.cardTitle}>{tr('Supplier and bill')}</Text>
 
             <View style={styles.supplierHeader}>
-              <Text style={styles.fieldLabel}>Select Supplier (सप्लायर चुनें) *:</Text>
+              <Text style={styles.fieldLabel}>{tr('Choose supplier *')}</Text>
               <TouchableOpacity
                 onPress={() => setShowSupplierModal(!showSupplierModal)}
                 style={styles.addSuppBtn}
               >
-                <Text style={styles.addSuppBtnText}>+ New Supplier</Text>
+                <Text style={styles.addSuppBtnText}>{tr('New supplier')}</Text>
               </TouchableOpacity>
             </View>
 
             {/* Quick Supplier Pills */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.supplierScroll}>
+              {suppliers.length === 0 && <Text style={styles.suppText}>{tr('No suppliers yet. Tap New supplier.')}</Text>}
               {suppliers.map((s: any) => {
                 const active = selectedSupplierId === s._id;
                 return (
@@ -233,28 +230,28 @@ export default function AddPurchaseScreen() {
             {/* Quick Add Supplier Card (Inline if clicked) */}
             {showSupplierModal && (
               <GlassCard variant="highlight" style={styles.quickAddCard}>
-                <Text style={styles.quickAddTitle}>Add New Supplier</Text>
+                <Text style={styles.quickAddTitle}>{tr('New supplier')}</Text>
                 <GlassInput
-                  label="Supplier Name *"
-                  placeholder="e.g. Shyam Traders"
+                  label={tr('Supplier name *')}
+                  placeholder={tr('e.g. Shyam Traders')}
                   value={newSupplierName}
                   onChangeText={setNewSupplierName}
                 />
                 <GlassInput
-                  label="Company Name"
-                  placeholder="e.g. UltraTech Depot"
+                  label={tr('Company name')}
+                  placeholder={tr('e.g. UltraTech Depot')}
                   value={newSupplierCompany}
                   onChangeText={setNewSupplierCompany}
                 />
                 <GlassInput
-                  label="Mobile Number *"
-                  placeholder="10-digit phone"
+                  label={tr('Mobile number *')}
+                  placeholder={tr('10-digit mobile number')}
                   keyboardType="phone-pad"
                   value={newSupplierMobile}
                   onChangeText={setNewSupplierMobile}
                 />
                 <GlassButton
-                  title="Save Supplier"
+                  title={tr('Save supplier')}
                   variant="primary"
                   size="sm"
                   loading={supplierLoading}
@@ -266,7 +263,7 @@ export default function AddPurchaseScreen() {
             <View style={styles.twoCol}>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label="Invoice / Challan No. *"
+                  label={tr('Bill or challan number *')}
                   value={invoiceNumber}
                   onChangeText={setInvoiceNumber}
                 />
@@ -277,17 +274,17 @@ export default function AddPurchaseScreen() {
           {/* Line Items Builder */}
           <GlassCard variant="highlight" style={styles.card}>
             <View style={styles.itemsHeader}>
-              <Text style={styles.cardTitle}>Inward Materials (सामग्री आवक)</Text>
+              <Text style={styles.cardTitle}>{tr('Materials')}</Text>
               <TouchableOpacity style={styles.addItemBtn} onPress={addItemRow}>
                 <Ionicons name="add-circle" size={16} color={Colors.primaryLight} />
-                <Text style={styles.addItemBtnText}>+ Add Material</Text>
+                <Text style={styles.addItemBtnText}>{tr('Add item')}</Text>
               </TouchableOpacity>
             </View>
 
             {items.map((item, idx) => (
               <View key={idx} style={[styles.itemBlock, idx > 0 && styles.itemDivider]}>
                 <View style={styles.itemTopRow}>
-                  <Text style={styles.itemIndexText}>Material #{idx + 1}</Text>
+                  <Text style={styles.itemIndexText}>{tr('Material')} #{idx + 1}</Text>
                   {items.length > 1 && (
                     <TouchableOpacity onPress={() => removeItemRow(idx)}>
                       <Ionicons name="trash-outline" size={18} color={Colors.danger} />
@@ -306,7 +303,7 @@ export default function AddPurchaseScreen() {
                         onPress={() => handleSelectMaterial(idx, m._id)}
                       >
                         <Text style={[styles.matPillText, active && styles.matPillTextActive]}>
-                          {m.name} ({m.defaultUnit})
+                          {tr.material(m)} ({tr(m.defaultUnit)})
                         </Text>
                       </TouchableOpacity>
                     );
@@ -316,7 +313,7 @@ export default function AddPurchaseScreen() {
                 <View style={styles.twoCol}>
                   <View style={{ flex: 1 }}>
                     <GlassInput
-                      label={`Quantity (${item.unit})`}
+                      label={`${tr('Quantity')} (${tr(item.unit)})`}
                       placeholder="0"
                       keyboardType="numeric"
                       value={item.quantity}
@@ -329,7 +326,7 @@ export default function AddPurchaseScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <GlassInput
-                      label={`Purchase Rate (₹/${item.unit})`}
+                      label={`${tr('Buying rate')} (₹/${tr(item.unit)})`}
                       placeholder="0"
                       keyboardType="numeric"
                       prefix="₹"
@@ -344,7 +341,7 @@ export default function AddPurchaseScreen() {
                 </View>
 
                 <Text style={styles.lineTotalText}>
-                  Item Total: ₹
+                  {tr('Item total: ₹')}
                   {(
                     (parseFloat(item.quantity) || 0) * (parseFloat(item.rate) || 0)
                   ).toLocaleString('en-IN')}
@@ -355,12 +352,12 @@ export default function AddPurchaseScreen() {
 
           {/* Charges, Payment & Totals */}
           <GlassCard style={styles.card}>
-            <Text style={styles.cardTitle}>Charges & Payment Settlement</Text>
+            <Text style={styles.cardTitle}>{tr('Charges and payment')}</Text>
 
             <View style={styles.twoCol}>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label="Transport Charges (भाड़ा ₹)"
+                  label={tr('Transport (₹)')}
                   placeholder="0"
                   keyboardType="numeric"
                   prefix="₹"
@@ -370,7 +367,7 @@ export default function AddPurchaseScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label="Unloading / Other Charges (₹)"
+                  label={tr('Other charges (₹)')}
                   placeholder="0"
                   keyboardType="numeric"
                   prefix="₹"
@@ -383,7 +380,7 @@ export default function AddPurchaseScreen() {
             <View style={styles.twoCol}>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label="Amount Paid (चुकाई राशि ₹)"
+                  label={tr('Paid (₹)')}
                   placeholder="0"
                   keyboardType="numeric"
                   prefix="₹"
@@ -392,8 +389,8 @@ export default function AddPurchaseScreen() {
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>Payment Mode:</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 4 }}>
+                <Text style={styles.fieldLabel}>{tr('Payment mode:')}</Text>
+                <ScrollView horizontal contentContainerStyle={{ alignItems: 'center' }} showsHorizontalScrollIndicator={false} style={{ marginTop: 4 }}>
                   {['CREDIT', 'CASH', 'BANK', 'UPI'].map((mode: any) => {
                     const active = paymentMethod === mode;
                     return (
@@ -403,7 +400,7 @@ export default function AddPurchaseScreen() {
                         onPress={() => setPaymentMethod(mode)}
                       >
                         <Text style={[styles.modeText, active && styles.modeTextActive]}>
-                          {mode}
+                          {tr(mode)}
                         </Text>
                       </TouchableOpacity>
                     );
@@ -415,11 +412,11 @@ export default function AddPurchaseScreen() {
             {/* Final Totals Summary Banner */}
             <View style={styles.totalsBanner}>
               <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>Grand Total (कुल खरीद राशि):</Text>
+                <Text style={styles.totalLabel}>{tr('Grand total:')}</Text>
                 <Text style={styles.totalValue}>₹{grandTotalRupees.toLocaleString('en-IN')}</Text>
               </View>
               <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>Balance Due (सप्लायर उधारी):</Text>
+                <Text style={styles.totalLabel}>{tr('Balance due:')}</Text>
                 <Text style={[styles.totalValue, { color: Colors.danger }]}>
                   ₹{balanceDueRupees.toLocaleString('en-IN')}
                 </Text>
@@ -428,7 +425,7 @@ export default function AddPurchaseScreen() {
           </GlassCard>
 
           <GlassButton
-            title="Confirm Inward Purchase & Update Stock"
+            title={tr('Save purchase')}
             variant="primary"
             size="lg"
             loading={loading}
@@ -455,70 +452,70 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
     gap: 8,
   },
-  errorText: { color: Colors.danger, fontSize: 13, flex: 1 },
+  errorText: { color: Colors.danger, fontSize: 15, flex: 1 },
   card: { padding: Spacing.lg, marginBottom: Spacing.lg },
-  cardTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700', marginBottom: 12 },
-  fieldLabel: { color: Colors.textSecondary, fontSize: 13, fontWeight: '500' },
+  cardTitle: { color: Colors.textPrimary, fontSize: 17, fontWeight: '700', marginBottom: 12 },
+  fieldLabel: { color: Colors.textSecondary, fontSize: 15, fontWeight: '500' },
   supplierHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   addSuppBtn: { paddingVertical: 4, paddingHorizontal: 8 },
-  addSuppBtnText: { color: Colors.primaryLight, fontSize: 12, fontWeight: '600' },
+  addSuppBtnText: { color: Colors.primaryLight, fontSize: 14, fontWeight: '600' },
   supplierScroll: { flexDirection: 'row', marginBottom: Spacing.md },
   suppPill: {
     paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: BorderRadius.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: Colors.tint,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
     marginRight: 6,
   },
   suppPillActive: { backgroundColor: Colors.primaryGlass, borderColor: Colors.primaryLight },
-  suppText: { color: Colors.textSecondary, fontSize: 12 },
-  suppTextActive: { color: '#FFFFFF', fontWeight: '700' },
+  suppText: { color: Colors.textSecondary, fontSize: 14 },
+  suppTextActive: { color: Colors.primary, fontWeight: '700' },
   quickAddCard: { padding: Spacing.md, marginBottom: Spacing.md },
-  quickAddTitle: { color: Colors.textPrimary, fontSize: 14, fontWeight: '700', marginBottom: 8 },
+  quickAddTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700', marginBottom: 8 },
   itemsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   addItemBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  addItemBtnText: { color: Colors.primaryLight, fontSize: 13, fontWeight: '600' },
+  addItemBtnText: { color: Colors.primaryLight, fontSize: 15, fontWeight: '600' },
   itemBlock: { paddingVertical: 8 },
-  itemDivider: { borderTopWidth: 1, borderTopColor: 'rgba(255, 255, 255, 0.08)', marginTop: 8 },
+  itemDivider: { borderTopWidth: 1, borderTopColor: Colors.tint, marginTop: 8 },
   itemTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  itemIndexText: { color: Colors.primaryLight, fontSize: 13, fontWeight: '700' },
+  itemIndexText: { color: Colors.primaryLight, fontSize: 15, fontWeight: '700' },
   matScroll: { flexDirection: 'row', marginBottom: 8 },
   matPill: {
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: BorderRadius.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: Colors.tint,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
     marginRight: 6,
   },
   matPillActive: { backgroundColor: Colors.primary, borderColor: Colors.primaryLight },
-  matPillText: { color: Colors.textSecondary, fontSize: 12 },
+  matPillText: { color: Colors.textSecondary, fontSize: 14 },
   matPillTextActive: { color: '#FFFFFF', fontWeight: '700' },
   twoCol: { flexDirection: 'row', gap: Spacing.md },
-  lineTotalText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '600', textAlign: 'right', marginTop: 4 },
+  lineTotalText: { color: Colors.textSecondary, fontSize: 15, fontWeight: '600', textAlign: 'right', marginTop: 4 },
   modePill: {
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderRadius: BorderRadius.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: Colors.tint,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
     marginRight: 6,
   },
   modePillActive: { backgroundColor: Colors.primaryLight, borderColor: Colors.primaryLight },
-  modeText: { color: Colors.textSecondary, fontSize: 11, fontWeight: '600' },
+  modeText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '600' },
   modeTextActive: { color: '#FFFFFF' },
   totalsBanner: {
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    backgroundColor: Colors.tint,
     borderRadius: BorderRadius.md,
     padding: 12,
     marginTop: Spacing.md,
   },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
-  totalLabel: { color: Colors.textSecondary, fontSize: 13 },
-  totalValue: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700' },
+  totalLabel: { color: Colors.textSecondary, fontSize: 15 },
+  totalValue: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
   submitBtn: { marginTop: Spacing.sm },
 });

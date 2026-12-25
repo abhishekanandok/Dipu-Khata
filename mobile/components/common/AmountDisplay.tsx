@@ -1,5 +1,9 @@
 import React from 'react';
-import { Text, StyleSheet, TextStyle } from 'react-native';
+import {
+  StyleSheet,
+  TextStyle,
+} from 'react-native';
+import { Text } from './Text';
 import { Colors } from '../../constants/theme';
 
 interface AmountDisplayProps {
@@ -60,13 +64,6 @@ export const AmountDisplay: React.FC<AmountDisplayProps> = ({
     }
   };
 
-  const getAutoColor = () => {
-    if (color) return color;
-    if (actualPaise > 0) return Colors.danger; // Due / Receivable
-    if (actualPaise < 0) return Colors.success; // Advance / Credit
-    return Colors.textPrimary;
-  };
-
   const formatted = formatCurrency(actualPaise);
 
   return (
@@ -75,7 +72,7 @@ export const AmountDisplay: React.FC<AmountDisplayProps> = ({
         styles.amount,
         {
           fontSize: getFontSize(),
-          color: getAutoColor(),
+          color: color ?? Colors.textPrimary,
         },
         style,
       ]}

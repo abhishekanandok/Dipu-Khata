@@ -1,13 +1,12 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   FlatList,
   TouchableOpacity,
   RefreshControl,
-  TextInput,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -18,10 +17,12 @@ import { GlassCard } from '../../components/glass/GlassCard';
 import { GlassButton } from '../../components/glass/GlassButton';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { api } from '../../services/api';
+import { useTr } from '../../i18n/useTr';
 
 type DeliveryStatusFilter = 'ALL' | 'DISPATCHED' | 'DELIVERED';
 
 export default function DeliveriesIndexScreen() {
+  const tr = useTr();
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<DeliveryStatusFilter>('ALL');
@@ -45,7 +46,7 @@ export default function DeliveriesIndexScreen() {
   const renderDeliveryItem = ({ item }: { item: any }) => {
     const isDelivered = item.status === 'DELIVERED';
     const itemsSummary = (item.items || [])
-      .map((i: any) => `${i.materialName} (${i.quantity} ${i.unit})`)
+      .map((i: any) => `${tr(i.materialName)} (${i.quantity} ${tr(i.unit)})`)
       .join(', ');
 
     return (
@@ -57,11 +58,11 @@ export default function DeliveriesIndexScreen() {
           <View style={styles.cardHeader}>
             <View>
               <Text style={styles.challanNumber}>#{item.challanNumber}</Text>
-              <Text style={styles.invoiceMeta}>Invoice #{item.invoiceNumber}</Text>
+              <Text style={styles.invoiceMeta}>{tr('Bill')} #{item.invoiceNumber}</Text>
             </View>
             <StatusBadge
               status={isDelivered ? 'COMPLETED' : 'WARNING'}
-              label={isDelivered ? 'Delivered (पहुंचा)' : 'In Transit (रास्ते में)'}
+              label={isDelivered ? tr('Delivered') : tr('On the way')}
             />
           </View>
 
@@ -75,8 +76,8 @@ export default function DeliveriesIndexScreen() {
           <View style={styles.vehicleRow}>
             <Ionicons name="car-outline" size={16} color={Colors.textSecondary} />
             <Text style={styles.vehicleText}>
-              {item.vehicleNumber || 'Store Vehicle'}{' '}
-              {item.driverName ? `(Driver: ${item.driverName})` : ''}
+              {item.vehicleNumber || tr('No vehicle')}{' '}
+              {item.driverName ? `(${item.driverName})` : ''}
             </Text>
           </View>
 
@@ -85,7 +86,7 @@ export default function DeliveriesIndexScreen() {
               📦 {itemsSummary}
             </Text>
             <Text style={styles.dateText}>
-              {new Date(item.dispatchDate).toLocaleDateString('en-IN', {
+              {new Date(item.dispatchDate).toLocaleDateString(tr.locale, {
                 day: 'numeric',
                 month: 'short',
               })}
@@ -99,18 +100,17 @@ export default function DeliveriesIndexScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title="Delivery Challans"
-        subtitle="सामान डिलीवरी चालान • Fleet & Multi-Trip Dispatches"
+        title={tr('Delivery challans')}
         showBack
         onBackPress={() => router.back()}
       />
 
       <View style={styles.container}>
         <GlassButton
-          title="+ New Delivery Challan (नया चालान)"
+          title={tr('New challan')}
           variant="primary"
           size="md"
-          icon={<Ionicons name="newspaper-outline" size={18} color="#FFF" />}
+          icon={<Ionicons name="newspaper-outline" size={18} color={Colors.onGold} />}
           onPress={() => router.push('/deliveries/new')}
           style={styles.newBtn}
         />
@@ -119,7 +119,7 @@ export default function DeliveriesIndexScreen() {
         <View style={styles.searchContainer}>
           <Ionicons name="search" size={18} color={Colors.textMuted} style={styles.searchIcon} />
           <TextInput
-            placeholder="Search challan #, customer, driver, vehicle..."
+            placeholder={tr('Search challan, customer or vehicle')}
             placeholderTextColor={Colors.textMuted}
             value={search}
             onChangeText={setSearch}
@@ -136,7 +136,7 @@ export default function DeliveriesIndexScreen() {
               style={[styles.filterChip, statusFilter === st && styles.filterChipActive]}
             >
               <Text style={[styles.filterChipText, statusFilter === st && styles.filterChipTextActive]}>
-                {st === 'ALL' ? 'All Challans' : st === 'DISPATCHED' ? 'In Transit' : 'Delivered'}
+                {st === 'ALL' ? tr('All') : st === 'DISPATCHED' ? tr('On the way') : tr('Delivered')}
               </Text>
             </TouchableOpacity>
           ))}
@@ -160,9 +160,9 @@ export default function DeliveriesIndexScreen() {
             !isLoading ? (
               <View style={styles.emptyContainer}>
                 <Ionicons name="newspaper-outline" size={48} color={Colors.surfaceBorderStrong} />
-                <Text style={styles.emptyTitle}>No Delivery Challans Found</Text>
+                <Text style={styles.emptyTitle}>{tr('No challans found')}</Text>
                 <Text style={styles.emptySubtitle}>
-                  Issue delivery challans when materials leave the warehouse or yard.
+                  {tr('Make a challan when goods leave your yard.')}
                 </Text>
               </View>
             ) : undefined
@@ -185,11 +185,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: BorderRadius.md,
     paddingHorizontal: Spacing.md,
-    height: 42,
+    minHeight: 46,
     marginBottom: Spacing.sm,
   },
   searchIcon: { marginRight: Spacing.sm },
-  searchInput: { flex: 1, color: Colors.textPrimary, fontSize: 14 },
+  searchInput: { flex: 1, color: Colors.textPrimary, fontSize: 16, paddingVertical: 10 },
   filterRow: { flexDirection: 'row', gap: Spacing.xs, marginBottom: Spacing.sm },
   filterChip: {
     paddingVertical: 5,
@@ -200,17 +200,17 @@ const styles = StyleSheet.create({
     borderColor: Colors.surfaceBorder,
   },
   filterChipActive: { backgroundColor: Colors.primaryGlass, borderColor: Colors.primary },
-  filterChipText: { color: Colors.textSecondary, fontSize: 11, fontWeight: '500' },
+  filterChipText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '500' },
   filterChipTextActive: { color: Colors.primaryLight, fontWeight: '700' },
   listContent: { paddingBottom: 60 },
   card: { padding: Spacing.md, marginBottom: Spacing.sm },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  challanNumber: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700' },
-  invoiceMeta: { color: Colors.primaryLight, fontSize: 11, marginTop: 2 },
+  challanNumber: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  invoiceMeta: { color: Colors.primaryLight, fontSize: 13, marginTop: 2 },
   custRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginVertical: 4 },
-  custText: { color: Colors.textPrimary, fontSize: 13, fontWeight: '600', flex: 1 },
+  custText: { color: Colors.textPrimary, fontSize: 15, fontWeight: '600', flex: 1 },
   vehicleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-  vehicleText: { color: Colors.textSecondary, fontSize: 12 },
+  vehicleText: { color: Colors.textSecondary, fontSize: 14 },
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -220,9 +220,9 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.xs,
     marginTop: Spacing.xs,
   },
-  itemsText: { color: Colors.textMuted, fontSize: 12, flex: 1, marginRight: Spacing.sm },
-  dateText: { color: Colors.textMuted, fontSize: 11 },
+  itemsText: { color: Colors.textMuted, fontSize: 14, flex: 1, marginRight: Spacing.sm },
+  dateText: { color: Colors.textMuted, fontSize: 13 },
   emptyContainer: { alignItems: 'center', paddingVertical: 60 },
-  emptyTitle: { color: Colors.textSecondary, fontSize: 16, fontWeight: '600', marginTop: Spacing.md },
-  emptySubtitle: { color: Colors.textMuted, fontSize: 13, textAlign: 'center', marginTop: 4 },
+  emptyTitle: { color: Colors.textSecondary, fontSize: 17, fontWeight: '600', marginTop: Spacing.md },
+  emptySubtitle: { color: Colors.textMuted, fontSize: 15, textAlign: 'center', marginTop: 4 },
 });

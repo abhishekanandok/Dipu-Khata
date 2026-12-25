@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Text } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -17,11 +17,14 @@ import { GlassHeader } from '../../components/glass/GlassHeader';
 import { GlassCard } from '../../components/glass/GlassCard';
 import { GlassInput } from '../../components/glass/GlassInput';
 import { GlassButton } from '../../components/glass/GlassButton';
+import { getErrorMessage } from '../../domain/errors';
 import { api } from '../../services/api';
+import { useTr } from '../../i18n/useTr';
 
 const DEFAULT_UNITS = ['CFT', 'TON', 'BAG', 'KG', 'PIECE', 'TRIP'];
 
 export default function AddMaterialScreen() {
+  const tr = useTr();
   const router = useRouter();
 
   const [name, setName] = useState('');
@@ -45,7 +48,7 @@ export default function AddMaterialScreen() {
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      setError('Material name is required');
+      setError(tr('Material name is required'));
       return;
     }
 
@@ -53,7 +56,7 @@ export default function AddMaterialScreen() {
     const buyRupees = parseFloat(purchaseRate) || 0;
 
     if (sellRupees < 0 || buyRupees < 0) {
-      setError('Rates cannot be negative');
+      setError(tr('Rates cannot be negative'));
       return;
     }
 
@@ -78,7 +81,7 @@ export default function AddMaterialScreen() {
 
       router.back();
     } catch (err: any) {
-      setError(err.response?.data?.error?.message || 'Failed to create material');
+      setError(tr(getErrorMessage(err, 'The material was not saved')));
     } finally {
       setLoading(false);
     }
@@ -87,13 +90,9 @@ export default function AddMaterialScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title="Add Material"
-        subtitle="नई सामग्री एवं दर जोड़ें"
-        rightAction={
-          <TouchableOpacity onPress={() => router.back()}>
-            <Ionicons name="close" size={24} color={Colors.textPrimary} />
-          </TouchableOpacity>
-        }
+        title={tr('Add material')}
+        showBack
+        onBackPress={() => router.back()}
       />
 
       <KeyboardAvoidingView
@@ -110,24 +109,24 @@ export default function AddMaterialScreen() {
 
           {/* Basic Details */}
           <GlassCard style={styles.card}>
-            <Text style={styles.cardTitle}>Material Information (सामग्री विवरण)</Text>
+            <Text style={styles.cardTitle}>{tr('Material details')}</Text>
 
             <GlassInput
-              label="Material Name (अंग्रेजी नाम) *"
-              placeholder="e.g. Balu White Sand / ACC Gold Cement"
+              label={tr('Material name *')}
+              placeholder={tr('e.g. Balu White Sand / ACC Gold Cement')}
               value={name}
               onChangeText={setName}
             />
 
             <GlassInput
-              label="Hindi Name (हिंदी नाम)"
-              placeholder="उदा. सफेद बालू / एसीसी गोल्ड"
+              label={tr('Name in Hindi')}
+              placeholder={tr('e.g. सफ़ेद बालू')}
               value={hindiName}
               onChangeText={setHindiName}
             />
 
             {/* Category Selector */}
-            <Text style={styles.fieldLabel}>Category (श्रेणी):</Text>
+            <Text style={styles.fieldLabel}>{tr('Category:')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillsScroll}>
               {categories.map((c: any) => {
                 const active = categoryName === c.name;
@@ -138,7 +137,7 @@ export default function AddMaterialScreen() {
                     onPress={() => setCategoryName(c.name)}
                   >
                     <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                      {c.name} {c.hindiName ? `(${c.hindiName})` : ''}
+                      {tr.material(c)}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -146,7 +145,7 @@ export default function AddMaterialScreen() {
             </ScrollView>
 
             {/* Unit Selector */}
-            <Text style={styles.fieldLabel}>Default Unit (माप की इकाई) *:</Text>
+            <Text style={styles.fieldLabel}>{tr('Sold by *')}</Text>
             <View style={styles.unitsGrid}>
               {DEFAULT_UNITS.map((u) => {
                 const active = defaultUnit === u;
@@ -157,7 +156,7 @@ export default function AddMaterialScreen() {
                     onPress={() => setDefaultUnit(u)}
                   >
                     <Text style={[styles.unitBtnText, active && styles.unitBtnTextActive]}>
-                      {u}
+                      {tr(u)}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -167,16 +166,16 @@ export default function AddMaterialScreen() {
             <View style={styles.twoCol}>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label="Brand (ब्रांड / निर्माता)"
-                  placeholder="e.g. ACC, UltraTech, Tata"
+                  label={tr('Brand')}
+                  placeholder={tr('e.g. ACC, UltraTech, Tata')}
                   value={brand}
                   onChangeText={setBrand}
                 />
               </View>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label="SKU / Item Code"
-                  placeholder="e.g. CEM-ACC-01"
+                  label={tr('Item code')}
+                  placeholder={tr('e.g. CEM-ACC-01')}
                   value={sku}
                   onChangeText={setSku}
                 />
@@ -186,12 +185,12 @@ export default function AddMaterialScreen() {
 
           {/* Pricing & Stock Configuration */}
           <GlassCard variant="highlight" style={styles.card}>
-            <Text style={styles.cardTitle}>Pricing & Stock Levels (दर एवं स्टॉक)</Text>
+            <Text style={styles.cardTitle}>{tr('Rates and stock')}</Text>
 
             <View style={styles.twoCol}>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label={`Selling Rate (बिक्री दर / ${defaultUnit}) *`}
+                  label={`${tr('Selling rate')} (₹ / ${tr(defaultUnit)}) *`}
                   placeholder="0.00"
                   keyboardType="numeric"
                   prefix="₹"
@@ -201,7 +200,7 @@ export default function AddMaterialScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label={`Purchase Rate (खरीद दर / ${defaultUnit}) *`}
+                  label={`${tr('Buying rate')} (₹ / ${tr(defaultUnit)}) *`}
                   placeholder="0.00"
                   keyboardType="numeric"
                   prefix="₹"
@@ -214,7 +213,7 @@ export default function AddMaterialScreen() {
             <View style={styles.twoCol}>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label={`Initial Stock (${defaultUnit})`}
+                  label={`${tr('Stock now')} (${tr(defaultUnit)})`}
                   placeholder="0"
                   keyboardType="numeric"
                   value={currentStock}
@@ -223,7 +222,7 @@ export default function AddMaterialScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <GlassInput
-                  label={`Min Alert Limit (${defaultUnit})`}
+                  label={`${tr('Warn below')} (${tr(defaultUnit)})`}
                   placeholder="10"
                   keyboardType="numeric"
                   value={minimumStockAlert}
@@ -234,7 +233,7 @@ export default function AddMaterialScreen() {
           </GlassCard>
 
           <GlassButton
-            title="Save Material to Catalog"
+            title={tr('Save material')}
             variant="primary"
             size="lg"
             loading={loading}
@@ -261,16 +260,16 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
     gap: 8,
   },
-  errorText: { color: Colors.danger, fontSize: 13, flex: 1 },
+  errorText: { color: Colors.danger, fontSize: 15, flex: 1 },
   card: { padding: Spacing.lg, marginBottom: Spacing.lg },
-  cardTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700', marginBottom: 12 },
-  fieldLabel: { color: Colors.textSecondary, fontSize: 13, fontWeight: '500', marginBottom: 6 },
+  cardTitle: { color: Colors.textPrimary, fontSize: 17, fontWeight: '700', marginBottom: 12 },
+  fieldLabel: { color: Colors.textSecondary, fontSize: 15, fontWeight: '500', marginBottom: 6 },
   pillsScroll: { flexDirection: 'row', marginBottom: Spacing.md },
   pill: {
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: BorderRadius.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: Colors.tint,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
     marginRight: 6,
@@ -279,14 +278,14 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryGlass,
     borderColor: Colors.primaryLight,
   },
-  pillText: { color: Colors.textSecondary, fontSize: 12 },
-  pillTextActive: { color: '#FFFFFF', fontWeight: '700' },
+  pillText: { color: Colors.textSecondary, fontSize: 14 },
+  pillTextActive: { color: Colors.primary, fontWeight: '700' },
   unitsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: Spacing.md },
   unitBtn: {
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: BorderRadius.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: Colors.tint,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
   },
@@ -294,7 +293,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     borderColor: Colors.primaryLight,
   },
-  unitBtnText: { color: Colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  unitBtnText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '600' },
   unitBtnTextActive: { color: '#FFFFFF' },
   twoCol: { flexDirection: 'row', gap: Spacing.md },
   saveBtn: { marginTop: Spacing.sm },

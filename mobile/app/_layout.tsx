@@ -1,98 +1,90 @@
-import React, { useEffect } from 'react';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import React, { useEffect, useRef } from 'react';
+import { AppState, Modal, StyleSheet, View } from 'react-native';
+import { SplashScreen, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { View, ActivityIndicator } from 'react-native';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { Text } from '../components/common/Text';
+import { GlassButton } from '../components/glass/GlassButton';
+import { LockScreen } from '../components/lock/LockScreen';
 import { Colors } from '../constants/theme';
-import { useAuthStore } from '../store/authStore';
-import { SyncManager } from '../services/syncManager';
+import { shopQuery } from '../hooks/useShop';
+import { COPY } from '../i18n/copy';
+import { queryClient } from '../services/queryClient';
+import { useLockStore } from '../store/lockStore';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 1000 * 60 * 2, // 2 minutes
-      retry: 2,
-    },
-  },
-});
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
-function RootNavigation() {
-  const router = useRouter();
-  const segments = useSegments();
-  const { isAuthenticated, isLoading, checkAuth } = useAuthStore();
-
+/** Locks again once the app has been away for a minute. */
+function useLockWhenAway() {
+  const leftAt = useRef<number | null>(null);
   useEffect(() => {
-    checkAuth();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') leftAt.current = Date.now();
+      if (state === 'active' && leftAt.current !== null) {
+        useLockStore.getState().returned(Date.now() - leftAt.current);
+        leftAt.current = null;
+      }
+    });
+    return () => subscription.remove();
   }, []);
+}
 
+function Root() {
+  const shop = useQuery(shopQuery);
+  const { ready, locked, load } = useLockStore();
+  const opened = useRef(false);
+  const [lockFailed, setLockFailed] = React.useState(false);
+  useLockWhenAway();
+
+  const loadLock = () => {
+    setLockFailed(false);
+    load().catch((error) => {
+      console.error('App lock could not be read', error);
+      setLockFailed(true);
+    });
+  };
+  useEffect(loadLock, []);
+
+  // Never mistake a khata that will not open for a new shop.
+  const failed = lockFailed || (shop.isError && !shop.data);
+  const loading = !failed && (!ready || shop.isPending);
   useEffect(() => {
-    if (isAuthenticated) {
-      SyncManager.startListening();
-      return () => SyncManager.stopListening();
-    }
-  }, [isAuthenticated]);
+    if (!loading) SplashScreen.hideAsync().catch(() => {});
+  }, [loading]);
 
-  useEffect(() => {
-    if (isLoading) return;
-
-    const inAuthGroup = segments[0] === '(auth)';
-
-    if (!isAuthenticated && !inAuthGroup) {
-      // Redirect to login if unauthenticated
-      router.replace('/(auth)/login');
-    } else if (isAuthenticated && inAuthGroup) {
-      // Redirect to main tabs if already authenticated
-      router.replace('/(tabs)');
-    }
-  }, [isAuthenticated, isLoading, segments]);
-
-  if (isLoading) {
+  if (loading) return <View style={styles.blank} />;
+  if (failed) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: Colors.background,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <ActivityIndicator size="large" color={Colors.primaryLight} />
+      <View style={styles.failed}>
+        <Text style={styles.failedTitle}>{`${COPY.hi.openFailed}\n${COPY.en.openFailed}`}</Text>
+        <Text style={styles.failedText}>{`${COPY.hi.openFailedSub}\n${COPY.en.openFailedSub}`}</Text>
+        <GlassButton
+          title={`${COPY.hi.retry} / ${COPY.en.retry}`}
+          onPress={() => {
+            loadLock();
+            void shop.refetch();
+          }}
+        />
       </View>
     );
   }
 
+  const lock = locked && !!shop.data;
+  if (lock && !opened.current) return <LockScreen />;
+  opened.current = true;
+
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: {
-          backgroundColor: Colors.background,
-        },
-        headerTintColor: Colors.textPrimary,
-        contentStyle: {
-          backgroundColor: Colors.background,
-        },
-      }}
-    >
-      <Stack.Screen
-        name="(auth)"
-        options={{
-          headerShown: false,
-        }}
-      />
-      <Stack.Screen
-        name="(tabs)"
-        options={{
-          headerShown: false,
-        }}
-      />
-      <Stack.Screen
-        name="index"
-        options={{
-          headerShown: false,
-        }}
-      />
-    </Stack>
+    <>
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.background } }} />
+      {/* A modal, so that it also covers any pop-up that was open. */}
+      <Modal visible={lock} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => {}}>
+        <SafeAreaProvider>
+          <LockScreen />
+        </SafeAreaProvider>
+      </Modal>
+    </>
   );
 }
 
@@ -100,9 +92,15 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <StatusBar style="dark" />
-        <RootNavigation />
+        <Root />
       </QueryClientProvider>
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  blank: { flex: 1, backgroundColor: Colors.deep },
+  failed: { flex: 1, justifyContent: 'center', gap: 16, padding: 28, backgroundColor: Colors.background },
+  failedTitle: { fontSize: 26, lineHeight: 36, fontWeight: '600' },
+  failedText: { fontSize: 17, lineHeight: 26, color: Colors.textSecondary },
+});

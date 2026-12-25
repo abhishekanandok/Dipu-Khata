@@ -1,14 +1,13 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  TextInput,
   RefreshControl,
   Linking,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -17,19 +16,19 @@ import { Colors, Spacing, BorderRadius } from '../../constants/theme';
 import { GlassHeader } from '../../components/glass/GlassHeader';
 import { GlassCard } from '../../components/glass/GlassCard';
 import { AmountDisplay } from '../../components/common/AmountDisplay';
-import { StatusBadge } from '../../components/common/StatusBadge';
 import { api } from '../../services/api';
+import { useTr } from '../../i18n/useTr';
 
 type CustomerFilter = 'all' | 'with_dues' | 'zero_balance' | 'advance';
 
 export default function KhataTabScreen() {
+  const tr = useTr();
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<CustomerFilter>('all');
 
   const {
     data,
-    isLoading,
     refetch,
     isRefetching,
   } = useQuery({
@@ -38,13 +37,12 @@ export default function KhataTabScreen() {
   });
 
   const customers = data?.data || [];
-  const summary = data?.meta || {};
 
-  const filterOptions: Array<{ id: CustomerFilter; label: string; hindi: string }> = [
-    { id: 'all', label: 'All', hindi: 'सभी' },
-    { id: 'with_dues', label: 'With Dues', hindi: 'उधारी' },
-    { id: 'advance', label: 'Advance', hindi: 'जमा' },
-    { id: 'zero_balance', label: 'Settled', hindi: 'शून्य' },
+  const filterOptions: Array<{ id: CustomerFilter; label: string }> = [
+    { id: 'all', label: tr('All') },
+    { id: 'with_dues', label: tr('Due') },
+    { id: 'advance', label: tr('Advance') },
+    { id: 'zero_balance', label: tr('Settled') },
   ];
 
   const handleCall = (mobile: string) => {
@@ -71,7 +69,7 @@ export default function KhataTabScreen() {
                     ? Colors.dangerGlass
                     : isAdvance
                     ? Colors.successGlass
-                    : 'rgba(255, 255, 255, 0.08)',
+                    : Colors.tint,
                 },
               ]}
             >
@@ -89,12 +87,9 @@ export default function KhataTabScreen() {
             <View style={styles.infoCol}>
               <Text style={styles.customerName}>{item.name}</Text>
               <View style={styles.metaRow}>
-                {item.village && (
-                  <Text style={styles.villageText}>
-                    📍 {item.village}
-                  </Text>
-                )}
-                <Text style={styles.mobileText}>{item.mobile}</Text>
+                <Text style={styles.villageText} numberOfLines={1}>
+                  {item.village || item.mobile}
+                </Text>
               </View>
             </View>
 
@@ -106,7 +101,7 @@ export default function KhataTabScreen() {
                 color={isDue ? Colors.danger : isAdvance ? Colors.success : Colors.textMuted}
               />
               <Text style={styles.balanceLabel}>
-                {isDue ? 'Lena Hai (बाकी)' : isAdvance ? 'Dena Hai (जमा)' : 'Settled (बराबर)'}
+                {isDue ? tr('To collect') : isAdvance ? tr('Advance') : tr('Settled')}
               </Text>
             </View>
 
@@ -127,8 +122,7 @@ export default function KhataTabScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title="Customer Khata"
-        subtitle="ग्राहक खाता बही • Digital Ledger"
+        title={tr('Customer khata')}
       />
 
       <View style={styles.container}>
@@ -136,7 +130,7 @@ export default function KhataTabScreen() {
         <View style={styles.searchWrapper}>
           <Ionicons name="search" size={18} color={Colors.textMuted} style={styles.searchIcon} />
           <TextInput
-            placeholder="Search name, mobile, or village..."
+            placeholder={tr('Search name, mobile or village')}
             placeholderTextColor={Colors.textMuted}
             style={styles.searchInput}
             value={search}
@@ -161,7 +155,7 @@ export default function KhataTabScreen() {
                 activeOpacity={0.8}
               >
                 <Text style={[styles.filterText, active && styles.filterTextActive]}>
-                  {opt.label} <Text style={styles.filterHindiText}>({opt.hindi})</Text>
+                  {opt.label}
                 </Text>
               </TouchableOpacity>
             );
@@ -186,9 +180,9 @@ export default function KhataTabScreen() {
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Ionicons name="people-outline" size={48} color={Colors.textMuted} />
-              <Text style={styles.emptyTitle}>No customers found</Text>
+              <Text style={styles.emptyTitle}>{tr('No customers found')}</Text>
               <Text style={styles.emptySubtitle}>
-                {search ? 'Try another search term' : 'Add your first customer to begin recording transactions.'}
+                {search ? tr('Try another search') : tr('Add your first customer.')}
               </Text>
             </View>
           }
@@ -201,7 +195,7 @@ export default function KhataTabScreen() {
           activeOpacity={0.85}
         >
           <Ionicons name="person-add" size={20} color="#FFFFFF" />
-          <Text style={styles.fabText}>Add Customer</Text>
+          <Text style={styles.fabText}>{tr('Add customer')}</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -214,7 +208,7 @@ const styles = StyleSheet.create({
   searchWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+    backgroundColor: Colors.tint,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
@@ -226,7 +220,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     color: Colors.textPrimary,
-    fontSize: 14,
+    fontSize: 16,
     paddingVertical: 10,
   },
   filterBar: {
@@ -238,7 +232,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: BorderRadius.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: Colors.tint,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
   },
@@ -248,16 +242,12 @@ const styles = StyleSheet.create({
   },
   filterText: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '500',
   },
   filterTextActive: {
-    color: '#FFFFFF',
+    color: Colors.primary,
     fontWeight: '700',
-  },
-  filterHindiText: {
-    fontSize: 10,
-    opacity: 0.8,
   },
   listContent: {
     paddingBottom: 110,
@@ -287,7 +277,7 @@ const styles = StyleSheet.create({
   },
   customerName: {
     color: Colors.textPrimary,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
   },
   metaRow: {
@@ -298,11 +288,7 @@ const styles = StyleSheet.create({
   },
   villageText: {
     color: Colors.textSecondary,
-    fontSize: 12,
-  },
-  mobileText: {
-    color: Colors.textMuted,
-    fontSize: 12,
+    fontSize: 14,
   },
   balanceCol: {
     alignItems: 'flex-end',
@@ -310,7 +296,7 @@ const styles = StyleSheet.create({
   },
   balanceLabel: {
     color: Colors.textMuted,
-    fontSize: 10,
+    fontSize: 13,
     marginTop: 2,
   },
   callBtn: {
@@ -326,18 +312,18 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     color: Colors.textSecondary,
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '600',
   },
   emptySubtitle: {
     color: Colors.textMuted,
-    fontSize: 13,
+    fontSize: 15,
     textAlign: 'center',
     paddingHorizontal: 20,
   },
   fab: {
     position: 'absolute',
-    bottom: 80,
+    bottom: 92,
     right: 20,
     flexDirection: 'row',
     alignItems: 'center',
@@ -355,6 +341,6 @@ const styles = StyleSheet.create({
   fabText: {
     color: '#FFFFFF',
     fontWeight: '700',
-    fontSize: 14,
+    fontSize: 16,
   },
 });

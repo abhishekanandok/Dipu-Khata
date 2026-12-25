@@ -1,46 +1,50 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+} from 'react-native';
+import { Text } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Spacing, BorderRadius } from '../../constants/theme';
+import { Colors, Spacing } from '../../constants/theme';
 import { GlassHeader } from '../../components/glass/GlassHeader';
 import { GlassCard } from '../../components/glass/GlassCard';
-import { useAuthStore } from '../../store/authStore';
+import { Logo } from '../../components/common/Logo';
+import { useShop } from '../../hooks/useShop';
+import { useTr } from '../../i18n/useTr';
 
 export default function MoreTab() {
+  const tr = useTr();
   const router = useRouter();
-  const { user, logout } = useAuthStore();
-
-  const handleLogout = async () => {
-    await logout();
-    router.replace('/(auth)/login');
-  };
+  const shop = useShop();
 
   const menuSections = [
     {
-      title: 'Operations (दैनिक कार्य)',
+      title: tr('Daily work'),
       items: [
-        { icon: 'wallet-outline', label: 'Receive Payment', hindi: 'भुगतान / जमा', route: '/payments/receive' },
-        { icon: 'document-text-outline', label: 'Estimates & Quotations', hindi: 'एस्टीमेट', route: '/estimates' },
-        { icon: 'newspaper-outline', label: 'Delivery Challans', hindi: 'डिलीवरी चालान', route: '/deliveries' },
-        { icon: 'car-outline', label: 'Drivers & Vehicles', hindi: 'गाड़ी एवं चालक', route: '/drivers' },
-        { icon: 'trending-down-outline', label: 'Daily Expenses', hindi: 'दैनिक खर्च', route: '/expenses' },
+        { icon: 'wallet-outline', label: tr('Receive payment'), route: '/payments/receive' },
+        { icon: 'qr-code-outline', label: tr('Shop QR'), route: '/payments/qr' },
+        { icon: 'document-text-outline', label: tr('Estimates'), route: '/estimates' },
+        { icon: 'newspaper-outline', label: tr('Delivery challans'), route: '/deliveries' },
+        { icon: 'car-outline', label: tr('Vehicles and drivers'), route: '/drivers' },
+        { icon: 'trending-down-outline', label: tr('Daily expenses'), route: '/expenses' },
       ],
     },
     {
-      title: 'Accounting & Reports (खाता एवं रिपोर्ट)',
+      title: tr('Accounts and reports'),
       items: [
-        { icon: 'book-outline', label: 'Daily Cash Book', hindi: 'रोकड़ बही', route: '/accounting/cash-book' },
-        { icon: 'alert-circle-outline', label: 'Outstanding Receivables', hindi: 'बाकी वसूली', route: '/accounting/outstanding' },
-        { icon: 'bar-chart-outline', label: 'Financial Reports', hindi: 'व्यापार रिपोर्ट', route: '/reports' },
-        { icon: 'cloud-offline-outline', label: 'Offline Sync Status', hindi: 'ऑफ़लाइन सिंक', route: '/sync' },
+        { icon: 'book-outline', label: tr('Daily cash book'), route: '/accounting/cash-book' },
+        { icon: 'alert-circle-outline', label: tr('Money to collect'), route: '/accounting/outstanding' },
+        { icon: 'bar-chart-outline', label: tr('Reports'), route: '/reports' },
       ],
     },
     {
-      title: 'Account & Security (खाता सुरक्षा)',
+      title: tr('Settings'),
       items: [
-        { icon: 'key-outline', label: 'Change Password', hindi: 'पासवर्ड बदलें', route: '/(auth)/change-password' },
+        { icon: 'storefront-outline', label: tr('Shop details'), route: '/settings/shop' },
+        { icon: 'lock-closed-outline', label: tr('App lock'), route: '/settings/lock' },
       ],
     },
   ];
@@ -48,18 +52,15 @@ export default function MoreTab() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title="More Options"
-        subtitle="अन्य विकल्प एवं सेटिंग्स"
+        title={tr('More')}
       />
       <ScrollView contentContainerStyle={styles.container}>
-        {/* User Card */}
+        {/* Shop */}
         <GlassCard variant="highlight" style={styles.userCard}>
-          <View style={styles.userAvatar}>
-            <Text style={styles.avatarText}>{user?.name?.charAt(0) || 'U'}</Text>
-          </View>
+          <Logo size={48} flat={Colors.primary} />
           <View style={styles.userInfo}>
-            <Text style={styles.userName}>{user?.name}</Text>
-            <Text style={styles.userEmail}>{user?.email}</Text>
+            <Text style={styles.userName}>{shop?.name}</Text>
+            <Text style={styles.userEmail}>{[shop?.address, shop?.mobile].filter(Boolean).join(', ')}</Text>
           </View>
         </GlassCard>
 
@@ -78,7 +79,6 @@ export default function MoreTab() {
                   <Ionicons name={item.icon as any} size={20} color={Colors.primaryLight} style={styles.itemIcon} />
                   <View style={styles.itemTextContainer}>
                     <Text style={styles.itemLabel}>{item.label}</Text>
-                    <Text style={styles.itemHindi}>({item.hindi})</Text>
                   </View>
                   <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
                 </TouchableOpacity>
@@ -86,16 +86,6 @@ export default function MoreTab() {
             </GlassCard>
           </View>
         ))}
-
-        {/* Logout Button */}
-        <TouchableOpacity
-          style={styles.logoutButton}
-          onPress={handleLogout}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="log-out-outline" size={20} color={Colors.danger} />
-          <Text style={styles.logoutText}>Sign Out (लॉग आउट)</Text>
-        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -110,25 +100,14 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     marginBottom: Spacing.lg,
   },
-  userAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: BorderRadius.full,
-    backgroundColor: Colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: Spacing.md,
-  },
-  avatarText: { color: '#FFFFFF', fontSize: 22, fontWeight: '700' },
-  userInfo: { flex: 1 },
-  userName: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
-  userEmail: { color: Colors.textSecondary, fontSize: 12, marginTop: 2 },
+  userInfo: { flex: 1, marginLeft: Spacing.md },
+  userName: { color: Colors.textPrimary, fontSize: 17, fontWeight: '700' },
+  userEmail: { color: Colors.textSecondary, fontSize: 14, marginTop: 2 },
   section: { marginBottom: Spacing.lg },
   sectionTitle: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
-    textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: Spacing.sm,
   },
@@ -141,23 +120,9 @@ const styles = StyleSheet.create({
   },
   menuItemDivider: {
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: Colors.tint,
   },
   itemIcon: { marginRight: 12 },
   itemTextContainer: { flex: 1 },
-  itemLabel: { color: Colors.textPrimary, fontSize: 14, fontWeight: '500' },
-  itemHindi: { color: Colors.textMuted, fontSize: 11, marginTop: 1 },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.dangerGlass,
-    borderWidth: 1,
-    borderColor: Colors.danger,
-    borderRadius: BorderRadius.lg,
-    paddingVertical: 14,
-    gap: 8,
-    marginTop: Spacing.sm,
-  },
-  logoutText: { color: Colors.danger, fontSize: 15, fontWeight: '700' },
+  itemLabel: { color: Colors.textPrimary, fontSize: 16, fontWeight: '500' },
 });

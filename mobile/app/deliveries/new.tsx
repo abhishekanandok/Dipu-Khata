@@ -1,14 +1,13 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  Alert,
 } from 'react-native';
+import { Text } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -18,7 +17,9 @@ import { GlassHeader } from '../../components/glass/GlassHeader';
 import { GlassCard } from '../../components/glass/GlassCard';
 import { GlassInput } from '../../components/glass/GlassInput';
 import { GlassButton } from '../../components/glass/GlassButton';
+import { getErrorMessage } from '../../domain/errors';
 import { api } from '../../services/api';
+import { useTr } from '../../i18n/useTr';
 
 interface DispatchedLineItem {
   materialId: string;
@@ -28,6 +29,7 @@ interface DispatchedLineItem {
 }
 
 export default function NewDeliveryChallanScreen() {
+  const tr = useTr();
   const router = useRouter();
   const params = useLocalSearchParams<{ saleId?: string }>();
 
@@ -64,7 +66,7 @@ export default function NewDeliveryChallanScreen() {
   // When sale is selected, auto-populate items and address
   const handleSelectSale = (sale: any) => {
     setSelectedSaleId(sale._id);
-    setDeliveryAddress(sale.notes || `${sale.customerName}'s Construction Site`);
+    setDeliveryAddress(sale.notes || sale.customerName);
     setItems(
       (sale.items || []).map((i: any) => ({
         materialId: i.materialId,
@@ -85,17 +87,17 @@ export default function NewDeliveryChallanScreen() {
 
   const handleSubmitChallan = async () => {
     if (!selectedSaleId) {
-      setError('Please select a sale invoice.');
+      setError(tr('Please choose a bill'));
       return;
     }
     if (!deliveryAddress.trim()) {
-      setError('Please enter a delivery site address.');
+      setError(tr('Delivery address is required'));
       return;
     }
 
     const validItems = items.filter((i) => (parseFloat(i.quantity) || 0) > 0);
     if (validItems.length === 0) {
-      setError('Please specify at least one material with dispatched quantity > 0.');
+      setError(tr('Add at least one item to send'));
       return;
     }
 
@@ -119,7 +121,7 @@ export default function NewDeliveryChallanScreen() {
       const result = await api.createDelivery(payload);
       router.replace(`/deliveries/${result._id}`);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to issue delivery challan.');
+      setError(tr(getErrorMessage(err, 'The challan was not saved')));
     } finally {
       setLoading(false);
     }
@@ -128,8 +130,7 @@ export default function NewDeliveryChallanScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title="Issue Delivery Challan"
-        subtitle="डिलीवरी चालान बनाएं • Dispatch Goods & Deduct Stock"
+        title={tr('New challan')}
         showBack
         onBackPress={() => router.back()}
       />
@@ -147,7 +148,7 @@ export default function NewDeliveryChallanScreen() {
 
           {/* 1. Sale Invoice Selection */}
           <GlassCard style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>1. Select Invoice (बिक्री बिल चुनें)</Text>
+            <Text style={styles.sectionTitle}>{tr('Choose a bill')}</Text>
 
             {selectedSale ? (
               <View style={styles.selectedSaleBox}>
@@ -157,21 +158,21 @@ export default function NewDeliveryChallanScreen() {
                     {selectedSale.customerName} ({selectedSale.customerMobile})
                   </Text>
                   <Text style={styles.deliveryStatusText}>
-                    Delivery Status: {selectedSale.deliveryStatus}
+                    {tr('Delivery status:')} {tr(selectedSale.deliveryStatus)}
                   </Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => setSelectedSaleId('')}
                   style={styles.changeBtn}
                 >
-                  <Text style={styles.changeBtnText}>Change</Text>
+                  <Text style={styles.changeBtnText}>{tr('Change')}</Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <View>
                 <GlassInput
-                  label="Search Sales Invoices"
-                  placeholder="Enter invoice #, customer name or phone..."
+                  label={tr('Search bills')}
+                  placeholder={tr('Search bill, customer or phone')}
                   value={saleSearch}
                   onChangeText={setSaleSearch}
                   leftIcon="search-outline"
@@ -186,7 +187,7 @@ export default function NewDeliveryChallanScreen() {
                     >
                       <Text style={styles.saleChipInv}>#{s.invoiceNumber}</Text>
                       <Text style={styles.saleChipCust}>{s.customerName}</Text>
-                      <Text style={styles.saleChipStatus}>{s.deliveryStatus}</Text>
+                      <Text style={styles.saleChipStatus}>{tr(s.deliveryStatus)}</Text>
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
@@ -197,20 +198,20 @@ export default function NewDeliveryChallanScreen() {
           {/* 2. Dispatched Quantities */}
           {selectedSale && (
             <GlassCard style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>2. Dispatched Materials (भेजा गया माल)</Text>
+              <Text style={styles.sectionTitle}>{tr('Goods sent')}</Text>
               <Text style={styles.sectionSub}>
-                Adjust dispatched quantities for this specific trip.
+                {tr('Change the quantity for this trip.')}
               </Text>
 
               {items.map((item, idx) => (
                 <View key={idx} style={styles.itemRow}>
                   <View style={{ flex: 1.5 }}>
-                    <Text style={styles.itemName}>{item.materialName}</Text>
-                    <Text style={styles.itemUnit}>Unit: {item.unit}</Text>
+                    <Text style={styles.itemName}>{tr(item.materialName)}</Text>
+                    <Text style={styles.itemUnit}>{tr('Unit:')} {tr(item.unit)}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
                     <GlassInput
-                      label="Dispatched Qty"
+                      label={tr('Quantity')}
                       value={item.quantity}
                       onChangeText={(val) => handleUpdateItemQuantity(idx, val)}
                       keyboardType="decimal-pad"
@@ -223,11 +224,12 @@ export default function NewDeliveryChallanScreen() {
 
           {/* 3. Driver & Vehicle Fleet Selection */}
           <GlassCard style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>3. Transport & Driver (गाड़ी एवं चालक)</Text>
+            <Text style={styles.sectionTitle}>{tr('Vehicle and driver')}</Text>
 
             {/* Vehicle Selector */}
-            <Text style={styles.inputSubLabel}>Select Vehicle (गाड़ी)</Text>
+            <Text style={styles.inputSubLabel}>{tr('Select vehicle')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.fleetChipsScroll}>
+              {vehicles.length === 0 && <Text style={styles.fleetChipText}>{tr('No vehicles saved. You can leave this empty.')}</Text>}
               {vehicles.map((v: any) => {
                 const selected = selectedVehicleId === v._id;
                 return (
@@ -250,8 +252,9 @@ export default function NewDeliveryChallanScreen() {
             </ScrollView>
 
             {/* Driver Selector */}
-            <Text style={[styles.inputSubLabel, { marginTop: Spacing.sm }]}>Select Driver (चालक)</Text>
+            <Text style={[styles.inputSubLabel, { marginTop: Spacing.sm }]}>{tr('Select driver')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.fleetChipsScroll}>
+              {drivers.length === 0 && <Text style={styles.fleetChipText}>{tr('No drivers saved. You can leave this empty.')}</Text>}
               {drivers.map((d: any) => {
                 const selected = selectedDriverId === d._id;
                 return (
@@ -274,16 +277,16 @@ export default function NewDeliveryChallanScreen() {
             </ScrollView>
 
             <GlassInput
-              label="Delivery Site Address *"
-              placeholder="e.g. Near Shiv Mandir, Ramgarh Site"
+              label={tr('Delivery address *')}
+              placeholder={tr('e.g. Near Shiv Mandir, Ramgarh Site')}
               value={deliveryAddress}
               onChangeText={setDeliveryAddress}
               style={{ marginTop: Spacing.sm }}
             />
 
             <GlassInput
-              label="Challan Notes / Instructions"
-              placeholder="e.g. Unload next to concrete mixer"
+              label={tr('Notes')}
+              placeholder={tr('e.g. Unload next to concrete mixer')}
               value={notes}
               onChangeText={setNotes}
             />
@@ -291,7 +294,7 @@ export default function NewDeliveryChallanScreen() {
 
           {/* Confirm Button */}
           <GlassButton
-            title="Issue Challan & Dispatch (चालान काटें)"
+            title={tr('Save challan')}
             variant="primary"
             size="lg"
             loading={loading}
@@ -308,15 +311,15 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
   container: { padding: Spacing.md, paddingBottom: 60 },
   errorCard: { padding: Spacing.md, marginBottom: Spacing.md },
-  errorText: { color: Colors.danger, fontSize: 13 },
+  errorText: { color: Colors.danger, fontSize: 15 },
   sectionCard: { padding: Spacing.md, marginBottom: Spacing.md },
   sectionTitle: {
     color: Colors.textPrimary,
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
     marginBottom: 2,
   },
-  sectionSub: { color: Colors.textMuted, fontSize: 11, marginBottom: Spacing.sm },
+  sectionSub: { color: Colors.textMuted, fontSize: 13, marginBottom: Spacing.sm },
   selectedSaleBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -326,16 +329,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
   },
-  invoiceTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
-  customerName: { color: Colors.textSecondary, fontSize: 13, marginTop: 2 },
-  deliveryStatusText: { color: Colors.warning, fontSize: 11, fontWeight: '600', marginTop: 4 },
+  invoiceTitle: { color: Colors.textPrimary, fontSize: 17, fontWeight: '700' },
+  customerName: { color: Colors.textSecondary, fontSize: 15, marginTop: 2 },
+  deliveryStatusText: { color: Colors.warning, fontSize: 13, fontWeight: '600', marginTop: 4 },
   changeBtn: {
     paddingVertical: 5,
     paddingHorizontal: 10,
     backgroundColor: Colors.surfaceBorder,
     borderRadius: BorderRadius.sm,
   },
-  changeBtnText: { color: Colors.textPrimary, fontSize: 11, fontWeight: '600' },
+  changeBtnText: { color: Colors.textPrimary, fontSize: 13, fontWeight: '600' },
   saleChipsScroll: { marginTop: Spacing.xs },
   saleChip: {
     backgroundColor: Colors.surfaceLight,
@@ -346,9 +349,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     marginRight: Spacing.sm,
   },
-  saleChipInv: { color: Colors.primaryLight, fontSize: 12, fontWeight: '700' },
-  saleChipCust: { color: Colors.textPrimary, fontSize: 12, fontWeight: '600', marginTop: 2 },
-  saleChipStatus: { color: Colors.textMuted, fontSize: 10, marginTop: 2 },
+  saleChipInv: { color: Colors.primaryLight, fontSize: 14, fontWeight: '700' },
+  saleChipCust: { color: Colors.textPrimary, fontSize: 14, fontWeight: '600', marginTop: 2 },
+  saleChipStatus: { color: Colors.textMuted, fontSize: 13, marginTop: 2 },
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -357,9 +360,9 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.surfaceBorder,
     paddingVertical: 4,
   },
-  itemName: { color: Colors.textPrimary, fontSize: 14, fontWeight: '600' },
-  itemUnit: { color: Colors.textMuted, fontSize: 11, marginTop: 2 },
-  inputSubLabel: { color: Colors.textSecondary, fontSize: 12, fontWeight: '500', marginBottom: 4 },
+  itemName: { color: Colors.textPrimary, fontSize: 16, fontWeight: '600' },
+  itemUnit: { color: Colors.textMuted, fontSize: 13, marginTop: 2 },
+  inputSubLabel: { color: Colors.textSecondary, fontSize: 14, fontWeight: '500', marginBottom: 4 },
   fleetChipsScroll: { marginBottom: Spacing.xs },
   fleetChip: {
     flexDirection: 'row',
@@ -374,7 +377,7 @@ const styles = StyleSheet.create({
     marginRight: Spacing.sm,
   },
   fleetChipActive: { backgroundColor: Colors.primaryGlass, borderColor: Colors.primary },
-  fleetChipText: { color: Colors.textSecondary, fontSize: 12, fontWeight: '500' },
+  fleetChipText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '500' },
   fleetChipTextActive: { color: Colors.primaryLight, fontWeight: '700' },
   submitBtn: { marginTop: Spacing.sm, marginBottom: Spacing.xl },
 });

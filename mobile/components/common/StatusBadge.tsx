@@ -1,8 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import {
+  View,
+  StyleSheet,
+} from 'react-native';
+import { Text } from './Text';
 import { Colors, BorderRadius } from '../../constants/theme';
 
-export type BadgeVariant = 'success' | 'danger' | 'warning' | 'info' | 'neutral';
+type BadgeVariant = 'success' | 'danger' | 'warning' | 'info' | 'neutral';
 
 interface StatusBadgeProps {
   label: string;
@@ -43,7 +47,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
         return { bg: Colors.infoGlass, border: Colors.info, text: Colors.info };
       default:
         return {
-          bg: 'rgba(255, 255, 255, 0.08)',
+          bg: Colors.tint,
           border: Colors.surfaceBorder,
           text: Colors.textSecondary,
         };
@@ -79,7 +83,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   text: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.3,
   },

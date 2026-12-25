@@ -1,13 +1,14 @@
-import React from 'react';
+import { useState } from 'react';
 import {
+  Alert,
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   Linking,
   ActivityIndicator,
 } from 'react-native';
+import { Text } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -17,12 +18,18 @@ import { GlassHeader } from '../../components/glass/GlassHeader';
 import { GlassCard } from '../../components/glass/GlassCard';
 import { GlassButton } from '../../components/glass/GlassButton';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { useShop } from '../../hooks/useShop';
+import { getErrorMessage } from '../../domain/errors';
 import { api } from '../../services/api';
 import { PrintService } from '../../services/printService';
+import { useTr } from '../../i18n/useTr';
 
 export default function DeliveryChallanDetailScreen() {
+  const tr = useTr();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const shopName = useShop()?.name;
+  const [saving, setSaving] = useState(false);
 
   const {
     data: delivery,
@@ -36,10 +43,10 @@ export default function DeliveryChallanDetailScreen() {
   if (isLoading || !delivery) {
     return (
       <SafeAreaView style={styles.safeArea}>
-        <GlassHeader title="Delivery Challan" showBack onBackPress={() => router.back()} />
+        <GlassHeader title={tr('Delivery challan')} showBack onBackPress={() => router.back()} />
         <View style={styles.loadingBox}>
           <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={styles.loadingText}>Loading challan details...</Text>
+          <Text style={styles.loadingText}>{tr('Loading...')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -47,21 +54,31 @@ export default function DeliveryChallanDetailScreen() {
 
   const isDelivered = delivery.status === 'DELIVERED';
 
+  const handleDelivered = async () => {
+    setSaving(true);
+    try {
+      await api.markDelivered(id as string);
+    } catch (error) {
+      Alert.alert(tr('Not saved'), tr(getErrorMessage(error, 'Could not update this challan.')));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleWhatsAppNotification = () => {
     const itemsList = (delivery.items || [])
-      .map((i: any) => `• ${i.materialName}: ${i.quantity} ${i.unit}`)
+      .map((i: any) => `• ${tr(i.materialName)}: ${i.quantity} ${tr(i.unit)}`)
       .join('\n');
 
-    const msg = `*गिट्टी बालू डिपो (GittiBalu Depo)*\n` +
-      `🚚 *सामान डिलीवरी चालान (Delivery Dispatch)*\n` +
-      `चालान सं. (Challan #): #${delivery.challanNumber}\n` +
-      `बिल सं. (Invoice #): #${delivery.invoiceNumber}\n` +
-      `दिनांक: ${new Date(delivery.dispatchDate).toLocaleDateString('en-IN')}\n\n` +
-      `गाड़ी सं. (Vehicle): ${delivery.vehicleNumber || 'Store Vehicle'}\n` +
-      `चालक (Driver): ${delivery.driverName || 'Designated Driver'} (${delivery.driverMobile || ''})\n` +
-      `डिलीवरी स्थल: ${delivery.deliveryAddress}\n\n` +
-      `*भेजा गया सामान (Materials Dispatched):*\n${itemsList}\n\n` +
-      `कृपया सामान पहुंचने पर मिलान कर लें। धन्यवाद! 🙏`;
+    const msg = `*${shopName}*\n` +
+      `🚚 *${tr('Delivery challan')}: #${delivery.challanNumber}*\n` +
+      `${tr('Bill')}: #${delivery.invoiceNumber}\n` +
+      `${tr('Date')}: ${new Date(delivery.dispatchDate).toLocaleDateString(tr.locale)}\n\n` +
+      (delivery.vehicleNumber ? `${tr('Vehicle')}: ${delivery.vehicleNumber}\n` : '') +
+      (delivery.driverName ? `${tr('Driver')}: ${delivery.driverName} ${delivery.driverMobile || ''}\n` : '') +
+      `${tr('Delivery address')}: ${delivery.deliveryAddress}\n\n` +
+      `*${tr('Goods sent')}:*\n${itemsList}\n\n` +
+      tr('Please check the goods when they arrive. Thank you! 🙏');
 
     const cleanMobile = delivery.customerMobile?.replace(/\D/g, '') || '';
     const phone = cleanMobile.length === 10 ? `91${cleanMobile}` : cleanMobile;
@@ -77,8 +94,7 @@ export default function DeliveryChallanDetailScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title={`Challan #${delivery.challanNumber}`}
-        subtitle="Delivery Dispatch Note"
+        title={`${tr('Challan')} #${delivery.challanNumber}`}
         showBack
         onBackPress={() => router.back()}
       />
@@ -90,8 +106,8 @@ export default function DeliveryChallanDetailScreen() {
             <View>
               <Text style={styles.challanTitle}>#{delivery.challanNumber}</Text>
               <Text style={styles.dateMeta}>
-                Dispatch Date:{' '}
-                {new Date(delivery.dispatchDate).toLocaleDateString('en-IN', {
+                {tr('Sent on:')}{' '}
+                {new Date(delivery.dispatchDate).toLocaleDateString(tr.locale, {
                   day: 'numeric',
                   month: 'short',
                   year: 'numeric',
@@ -100,14 +116,14 @@ export default function DeliveryChallanDetailScreen() {
             </View>
             <StatusBadge
               status={isDelivered ? 'COMPLETED' : 'WARNING'}
-              label={isDelivered ? 'Delivered' : 'In Transit (रास्ते में)'}
+              label={isDelivered ? tr('Delivered') : tr('On the way')}
             />
           </View>
         </GlassCard>
 
         {/* Customer & Destination Card */}
         <GlassCard style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Customer & Destination</Text>
+          <Text style={styles.sectionTitle}>{tr('Customer and address')}</Text>
           <Text style={styles.customerName}>{delivery.customerName}</Text>
           <Text style={styles.customerPhone}>📞 {delivery.customerMobile}</Text>
           <View style={styles.addressBox}>
@@ -118,17 +134,17 @@ export default function DeliveryChallanDetailScreen() {
 
         {/* Transport & Driver Card */}
         <GlassCard style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Transport Fleet & Driver</Text>
+          <Text style={styles.sectionTitle}>{tr('Vehicle and driver')}</Text>
           <View style={styles.driverBox}>
             <View style={{ flex: 1 }}>
               <Text style={styles.driverVehicle}>
-                Vehicle: {delivery.vehicleNumber || 'Store Vehicle'}
+                {tr('Vehicle:')} {delivery.vehicleNumber || tr('Not chosen')}
               </Text>
               <Text style={styles.driverName}>
-                Driver: {delivery.driverName || 'Designated Driver'}
+                {tr('Driver:')} {delivery.driverName || tr('Not chosen')}
               </Text>
               {delivery.driverMobile && (
-                <Text style={styles.driverPhone}>Mobile: {delivery.driverMobile}</Text>
+                <Text style={styles.driverPhone}>{tr('Mobile:')} {delivery.driverMobile}</Text>
               )}
             </View>
             {delivery.driverMobile && (
@@ -141,12 +157,12 @@ export default function DeliveryChallanDetailScreen() {
 
         {/* Dispatched Materials Table */}
         <GlassCard style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Dispatched Materials ({delivery.items?.length || 0})</Text>
+          <Text style={styles.sectionTitle}>{tr('Goods sent')} ({delivery.items?.length || 0})</Text>
           {(delivery.items || []).map((item: any, idx: number) => (
             <View key={idx} style={styles.itemRow}>
-              <Text style={styles.itemName}>{item.materialName}</Text>
+              <Text style={styles.itemName}>{tr(item.materialName)}</Text>
               <Text style={styles.itemQty}>
-                {item.quantity} {item.unit}
+                {item.quantity} {tr(item.unit)}
               </Text>
             </View>
           ))}
@@ -155,24 +171,34 @@ export default function DeliveryChallanDetailScreen() {
         {/* Notes */}
         {delivery.notes && (
           <GlassCard style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Notes</Text>
+            <Text style={styles.sectionTitle}>{tr('Notes')}</Text>
             <Text style={styles.notesText}>{delivery.notes}</Text>
           </GlassCard>
         )}
 
         {/* Action Buttons */}
         <View style={styles.actionsContainer}>
+          {delivery.status === 'DISPATCHED' && (
+            <GlassButton
+              title={tr('Mark delivered')}
+              variant="primary"
+              size="md"
+              loading={saving}
+              onPress={handleDelivered}
+              style={styles.actionBtn}
+            />
+          )}
           <GlassButton
-            title="Download / Share PDF Challan"
-            variant="primary"
+            title={tr('Share PDF')}
+            variant="secondary"
             size="md"
-            icon={<Ionicons name="document-text-outline" size={18} color="#FFF" />}
+            icon={<Ionicons name="document-text-outline" size={18} color={Colors.textPrimary} />}
             onPress={() => PrintService.printChallan(id as string, 'share')}
             style={styles.actionBtn}
           />
 
           <GlassButton
-            title="Print Challan (Thermal / A4)"
+            title={tr('Print')}
             variant="secondary"
             size="md"
             icon={<Ionicons name="print-outline" size={18} color={Colors.textPrimary} />}
@@ -181,7 +207,7 @@ export default function DeliveryChallanDetailScreen() {
           />
 
           <GlassButton
-            title="Notify Customer on WhatsApp"
+            title={tr('Send on WhatsApp')}
             variant="outline"
             size="md"
             icon={<Ionicons name="logo-whatsapp" size={18} color={Colors.success} />}
@@ -198,20 +224,19 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
   container: { padding: Spacing.md, paddingBottom: 60 },
   loadingBox: { alignItems: 'center', paddingVertical: 60 },
-  loadingText: { color: Colors.textSecondary, marginTop: Spacing.md, fontSize: 14 },
+  loadingText: { color: Colors.textSecondary, marginTop: Spacing.md, fontSize: 16 },
   sectionCard: { padding: Spacing.md, marginBottom: Spacing.md },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   challanTitle: { color: Colors.textPrimary, fontSize: 18, fontWeight: '700' },
-  dateMeta: { color: Colors.textMuted, fontSize: 12, marginTop: 2 },
+  dateMeta: { color: Colors.textMuted, fontSize: 14, marginTop: 2 },
   sectionTitle: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
-    textTransform: 'uppercase',
     marginBottom: Spacing.sm,
   },
-  customerName: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
-  customerPhone: { color: Colors.textSecondary, fontSize: 13, marginTop: 2 },
+  customerName: { color: Colors.textPrimary, fontSize: 17, fontWeight: '700' },
+  customerPhone: { color: Colors.textSecondary, fontSize: 15, marginTop: 2 },
   addressBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -221,11 +246,11 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     marginTop: Spacing.sm,
   },
-  addressText: { color: Colors.primaryLight, fontSize: 13, fontWeight: '600', flex: 1 },
+  addressText: { color: Colors.primaryLight, fontSize: 15, fontWeight: '600', flex: 1 },
   driverBox: { flexDirection: 'row', alignItems: 'center' },
-  driverVehicle: { color: Colors.textPrimary, fontSize: 14, fontWeight: '700' },
-  driverName: { color: Colors.textSecondary, fontSize: 13, marginTop: 2 },
-  driverPhone: { color: Colors.textMuted, fontSize: 12, marginTop: 2 },
+  driverVehicle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  driverName: { color: Colors.textSecondary, fontSize: 15, marginTop: 2 },
+  driverPhone: { color: Colors.textMuted, fontSize: 14, marginTop: 2 },
   callDriverBtn: {
     width: 38,
     height: 38,
@@ -244,9 +269,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.surfaceBorder,
   },
-  itemName: { color: Colors.textPrimary, fontSize: 14, fontWeight: '600' },
-  itemQty: { color: Colors.primaryLight, fontSize: 14, fontWeight: '700' },
-  notesText: { color: Colors.textSecondary, fontSize: 13, fontStyle: 'italic' },
+  itemName: { color: Colors.textPrimary, fontSize: 16, fontWeight: '600' },
+  itemQty: { color: Colors.primaryLight, fontSize: 16, fontWeight: '700' },
+  notesText: { color: Colors.textSecondary, fontSize: 15, fontStyle: 'italic' },
   actionsContainer: { gap: Spacing.sm, marginTop: Spacing.sm },
   actionBtn: { width: '100%' },
 });

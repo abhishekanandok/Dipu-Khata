@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   FlatList,
   TouchableOpacity,
@@ -9,6 +8,7 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
+import { Text } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -19,21 +19,24 @@ import { GlassCard } from '../../components/glass/GlassCard';
 import { GlassButton } from '../../components/glass/GlassButton';
 import { GlassInput } from '../../components/glass/GlassInput';
 import { AmountDisplay, formatCurrency } from '../../components/common/AmountDisplay';
+import { getErrorMessage } from '../../domain/errors';
 import { api } from '../../services/api';
+import { useTr } from '../../i18n/useTr';
 
 type ExpenseCategory = 'TRANSPORT' | 'FUEL' | 'LABOUR' | 'MAINTENANCE' | 'SHOP' | 'MISC';
 type ExpenseFilter = 'ALL' | ExpenseCategory;
 
-const CATEGORIES: Array<{ id: ExpenseCategory; label: string; hindi: string; icon: string }> = [
-  { id: 'FUEL', label: 'Fuel / Diesel', hindi: 'डीज़ल', icon: 'flame-outline' },
-  { id: 'LABOUR', label: 'Labour', hindi: 'मज़दूरी', icon: 'people-outline' },
-  { id: 'TRANSPORT', label: 'Transport', hindi: 'भाड़ा', icon: 'car-outline' },
-  { id: 'MAINTENANCE', label: 'Maintenance', hindi: 'मरम्मत', icon: 'build-outline' },
-  { id: 'SHOP', label: 'Shop', hindi: 'दुकान खर्च', icon: 'storefront-outline' },
-  { id: 'MISC', label: 'Misc', hindi: 'अन्य', icon: 'ellipsis-horizontal-circle-outline' },
+const CATEGORIES: Array<{ id: ExpenseCategory; label: string; icon: string }> = [
+  { id: 'FUEL', label: 'Fuel / diesel', icon: 'flame-outline' },
+  { id: 'LABOUR', label: 'Labour', icon: 'people-outline' },
+  { id: 'TRANSPORT', label: 'Transport', icon: 'car-outline' },
+  { id: 'MAINTENANCE', label: 'Maintenance', icon: 'build-outline' },
+  { id: 'SHOP', label: 'Shop', icon: 'storefront-outline' },
+  { id: 'MISC', label: 'Misc', icon: 'ellipsis-horizontal-circle-outline' },
 ];
 
 export default function ExpensesScreen() {
+  const tr = useTr();
   const router = useRouter();
   const [categoryFilter, setCategoryFilter] = useState<ExpenseFilter>('ALL');
 
@@ -69,7 +72,7 @@ export default function ExpensesScreen() {
   const handleAddExpense = async () => {
     const amt = parseFloat(amountRupees);
     if (isNaN(amt) || amt <= 0) {
-      Alert.alert('Invalid Amount', 'Please enter a valid expense amount greater than ₹0.');
+      Alert.alert(tr('Please check'), tr('Expense amount must be greater than 0'));
       return;
     }
 
@@ -88,7 +91,7 @@ export default function ExpensesScreen() {
       setNotes('');
       await refetch();
     } catch (err: any) {
-      Alert.alert('Error', err.response?.data?.message || 'Failed to record expense.');
+      Alert.alert(tr('Not saved'), tr(getErrorMessage(err, 'The expense was not saved')));
     } finally {
       setSubmitting(false);
     }
@@ -105,11 +108,11 @@ export default function ExpensesScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.expenseTitle}>
-              {catMeta.label} ({catMeta.hindi})
+              {tr(catMeta.label)}
             </Text>
             <Text style={styles.expenseMeta}>
-              #{item.expenseNumber} • {item.paymentMethod}
-              {item.paidTo ? ` • To: ${item.paidTo}` : ''}
+              #{item.expenseNumber} • {tr(item.paymentMethod)}
+              {item.paidTo ? ` • ${item.paidTo}` : ''}
             </Text>
             {item.notes && <Text style={styles.expenseNotes}>{item.notes}</Text>}
           </View>
@@ -118,7 +121,7 @@ export default function ExpensesScreen() {
         <View style={{ alignItems: 'flex-end' }}>
           <AmountDisplay amount={item.amount} size="md" color={Colors.danger} />
           <Text style={styles.dateText}>
-            {new Date(item.date).toLocaleDateString('en-IN', {
+            {new Date(item.date).toLocaleDateString(tr.locale, {
               day: 'numeric',
               month: 'short',
             })}
@@ -131,8 +134,7 @@ export default function ExpensesScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <GlassHeader
-        title="Daily Expenses"
-        subtitle="दैनिक खर्च • Operational Outflows"
+        title={tr('Daily expenses')}
         showBack
         onBackPress={() => router.back()}
       />
@@ -141,27 +143,27 @@ export default function ExpensesScreen() {
         {/* Summary Row */}
         <View style={styles.metricsRow}>
           <GlassCard style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Total Expenses</Text>
+            <Text style={styles.metricLabel}>{tr('Total expenses')}</Text>
             <Text style={[styles.metricValue, { color: Colors.danger }]}>
               {formatCurrency(summary.totalExpenses)}
             </Text>
           </GlassCard>
           <GlassCard style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Cash Outflow</Text>
+            <Text style={styles.metricLabel}>{tr('Cash')}</Text>
             <Text style={styles.metricValue}>{formatCurrency(summary.cashExpenses)}</Text>
           </GlassCard>
           <GlassCard style={styles.metricCard}>
-            <Text style={styles.metricLabel}>UPI / Bank</Text>
+            <Text style={styles.metricLabel}>{tr('UPI / bank')}</Text>
             <Text style={styles.metricValue}>{formatCurrency(summary.digitalExpenses)}</Text>
           </GlassCard>
         </View>
 
         {/* Add Expense Button */}
         <GlassButton
-          title="+ Record New Expense (नया खर्च जोड़ें)"
+          title={tr('Add expense')}
           variant="primary"
           size="md"
-          icon={<Ionicons name="add-circle-outline" size={18} color="#FFF" />}
+          icon={<Ionicons name="add-circle-outline" size={18} color={Colors.onGold} />}
           onPress={() => setShowAddModal(true)}
           style={styles.addBtn}
         />
@@ -173,7 +175,7 @@ export default function ExpensesScreen() {
             style={[styles.filterChip, categoryFilter === 'ALL' && styles.filterChipActive]}
           >
             <Text style={[styles.filterText, categoryFilter === 'ALL' && styles.filterTextActive]}>
-              All
+              {tr('All')}
             </Text>
           </TouchableOpacity>
           {CATEGORIES.map((c) => (
@@ -183,7 +185,7 @@ export default function ExpensesScreen() {
               style={[styles.filterChip, categoryFilter === c.id && styles.filterChipActive]}
             >
               <Text style={[styles.filterText, categoryFilter === c.id && styles.filterTextActive]}>
-                {c.label}
+                {tr(c.label)}
               </Text>
             </TouchableOpacity>
           ))}
@@ -208,9 +210,9 @@ export default function ExpensesScreen() {
             !isLoading ? (
               <View style={styles.emptyBox}>
                 <Ionicons name="trending-down-outline" size={48} color={Colors.surfaceBorderStrong} />
-                <Text style={styles.emptyTitle}>No Expenses Recorded</Text>
+                <Text style={styles.emptyTitle}>{tr('No expenses')}</Text>
                 <Text style={styles.emptySubtitle}>
-                  Log diesel, labour, loading, or shop expenses to keep your Cash Book accurate.
+                  {tr('Write down diesel, labour and other shop costs.')}
                 </Text>
               </View>
             ) : undefined
@@ -223,13 +225,13 @@ export default function ExpensesScreen() {
         <View style={styles.modalOverlay}>
           <GlassCard style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Record Expense (खर्च लिखें)</Text>
+              <Text style={styles.modalTitle}>{tr('Add expense')}</Text>
               <TouchableOpacity onPress={() => setShowAddModal(false)}>
                 <Ionicons name="close" size={24} color={Colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Category</Text>
+            <Text style={styles.inputLabel}>{tr('Category')}</Text>
             <View style={styles.catGrid}>
               {CATEGORIES.map((c) => {
                 const active = category === c.id;
@@ -240,7 +242,7 @@ export default function ExpensesScreen() {
                     style={[styles.catChip, active && styles.catChipActive]}
                   >
                     <Text style={[styles.catChipText, active && styles.catChipTextActive]}>
-                      {c.label}
+                      {tr(c.label)}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -248,15 +250,15 @@ export default function ExpensesScreen() {
             </View>
 
             <GlassInput
-              label="Amount (₹) *"
-              placeholder="e.g. 500"
+              label={tr('Amount (₹) *')}
+              placeholder="500"
               value={amountRupees}
               onChangeText={setAmountRupees}
               keyboardType="decimal-pad"
               prefix="₹"
             />
 
-            <Text style={styles.inputLabel}>Payment Mode</Text>
+            <Text style={styles.inputLabel}>{tr('Payment mode')}</Text>
             <View style={styles.modeRow}>
               {(['CASH', 'UPI', 'BANK'] as const).map((m) => (
                 <TouchableOpacity
@@ -265,28 +267,28 @@ export default function ExpensesScreen() {
                   style={[styles.modeChip, paymentMethod === m && styles.catChipActive]}
                 >
                   <Text style={[styles.catChipText, paymentMethod === m && styles.catChipTextActive]}>
-                    {m}
+                    {tr(m)}
                   </Text>
                 </TouchableOpacity>
               ))}
             </View>
 
             <GlassInput
-              label="Paid To (Optional)"
-              placeholder="e.g. Ramu Driver / Petrol Pump"
+              label={tr('Paid to (optional)')}
+              placeholder={tr('e.g. Ramu Driver / Petrol Pump')}
               value={paidTo}
               onChangeText={setPaidTo}
             />
 
             <GlassInput
-              label="Notes (Optional)"
-              placeholder="e.g. Diesel for tractor trip"
+              label={tr('Notes (optional)')}
+              placeholder={tr('e.g. Diesel for tractor trip')}
               value={notes}
               onChangeText={setNotes}
             />
 
             <GlassButton
-              title="Save Expense"
+              title={tr('Save expense')}
               variant="primary"
               size="md"
               loading={submitting}
@@ -305,8 +307,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: Spacing.md },
   metricsRow: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.sm },
   metricCard: { flex: 1, padding: Spacing.sm, alignItems: 'center' },
-  metricLabel: { color: Colors.textSecondary, fontSize: 11, fontWeight: '500' },
-  metricValue: { color: Colors.textPrimary, fontSize: 13, fontWeight: '700', marginTop: 3 },
+  metricLabel: { color: Colors.textSecondary, fontSize: 13, fontWeight: '500' },
+  metricValue: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700', marginTop: 3 },
   addBtn: { marginVertical: Spacing.sm },
   filterScroll: { maxHeight: 38, marginBottom: Spacing.sm },
   filterChip: {
@@ -320,7 +322,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   filterChipActive: { backgroundColor: Colors.primaryGlass, borderColor: Colors.primary },
-  filterText: { color: Colors.textSecondary, fontSize: 12, fontWeight: '500' },
+  filterText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '500' },
   filterTextActive: { color: Colors.primaryLight, fontWeight: '700' },
   listContent: { paddingBottom: 60 },
   expenseCard: {
@@ -339,13 +341,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  expenseTitle: { color: Colors.textPrimary, fontSize: 14, fontWeight: '700' },
-  expenseMeta: { color: Colors.textSecondary, fontSize: 11, marginTop: 2 },
-  expenseNotes: { color: Colors.textMuted, fontSize: 11, fontStyle: 'italic', marginTop: 2 },
-  dateText: { color: Colors.textMuted, fontSize: 10, marginTop: 3 },
+  expenseTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  expenseMeta: { color: Colors.textSecondary, fontSize: 13, marginTop: 2 },
+  expenseNotes: { color: Colors.textMuted, fontSize: 13, fontStyle: 'italic', marginTop: 2 },
+  dateText: { color: Colors.textMuted, fontSize: 13, marginTop: 3 },
   emptyBox: { alignItems: 'center', paddingVertical: 60 },
-  emptyTitle: { color: Colors.textSecondary, fontSize: 16, fontWeight: '600', marginTop: Spacing.md },
-  emptySubtitle: { color: Colors.textMuted, fontSize: 13, textAlign: 'center', marginTop: 4 },
+  emptyTitle: { color: Colors.textSecondary, fontSize: 17, fontWeight: '600', marginTop: Spacing.md },
+  emptySubtitle: { color: Colors.textMuted, fontSize: 15, textAlign: 'center', marginTop: 4 },
   modalOverlay: {
     position: 'absolute',
     top: 0,
@@ -357,7 +359,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: Spacing.lg,
   },
-  modalContent: { width: '100%', padding: Spacing.lg },
+  modalContent: { backgroundColor: '#FFFFFF', width: '100%', padding: Spacing.lg },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -365,7 +367,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   modalTitle: { color: Colors.textPrimary, fontSize: 17, fontWeight: '700' },
-  inputLabel: { color: Colors.textSecondary, fontSize: 12, fontWeight: '500', marginBottom: 6 },
+  inputLabel: { color: Colors.textSecondary, fontSize: 14, fontWeight: '500', marginBottom: 6 },
   catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: Spacing.md },
   catChip: {
     paddingVertical: 6,
@@ -376,7 +378,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   catChipActive: { backgroundColor: Colors.primaryGlass, borderColor: Colors.primary },
-  catChipText: { color: Colors.textSecondary, fontSize: 11, fontWeight: '600' },
+  catChipText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '600' },
   catChipTextActive: { color: Colors.primaryLight },
   modeRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md },
   modeChip: {
