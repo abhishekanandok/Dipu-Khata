@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -45,7 +45,6 @@ export default function StockTabScreen() {
   // 3. Fetch Materials Catalog
   const {
     data: materialsData,
-    isLoading: materialsLoading,
     refetch: refetchMaterials,
     isRefetching: materialsRefetching,
   } = useQuery({
@@ -57,7 +56,6 @@ export default function StockTabScreen() {
   // 4. Fetch Stock Movements
   const {
     data: movementsData,
-    isLoading: movementsLoading,
     refetch: refetchMovements,
     isRefetching: movementsRefetching,
   } = useQuery({
@@ -495,7 +493,6 @@ const styles = StyleSheet.create({
   },
   nameContainer: { flex: 1, marginRight: 8 },
   materialName: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
-  hindiName: { color: Colors.textSecondary, fontSize: 14, marginTop: 1 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   brandText: { color: Colors.textMuted, fontSize: 13 },
   stockCol: { alignItems: 'flex-end' },

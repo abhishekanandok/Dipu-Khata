@@ -14,11 +14,9 @@ import {
   now,
   optionalText,
   parse,
-  selectPage,
   update,
   Where,
   type DateRange,
-  type PageQuery,
 } from './shared';
 
 const createPaymentSchema = z.object({
@@ -86,32 +84,6 @@ export async function createPayment(db: Db, data: unknown) {
     });
   }
   return findById(db, 'payments', _id);
-}
-
-export interface PaymentQuery extends PageQuery {
-  search?: string;
-  customerId?: string;
-  paymentMethod?: string;
-  startDate?: string;
-  endDate?: string;
-}
-
-export async function getPayments(db: Db, query: PaymentQuery = {}) {
-  const where = new Where()
-    .search(['paymentNumber', 'customerName', 'customerMobile', 'referenceNumber'], query.search)
-    .equals('customerId', query.customerId)
-    .equals('paymentMethod', query.paymentMethod)
-    .between('paymentDate', dayRange(query.startDate, query.endDate));
-  const { rows, pagination } = await selectPage(db, 'payments', where, 'paymentDate DESC, seq DESC', query);
-  const summary = await db.get(
-    `SELECT COALESCE(SUM(amount), 0) AS totalCollected,
-            COALESCE(SUM(CASE WHEN paymentMethod = 'CASH' THEN amount END), 0) AS cashCollected,
-            COALESCE(SUM(CASE WHEN paymentMethod = 'UPI' THEN amount END), 0) AS upiCollected,
-            COALESCE(SUM(CASE WHEN paymentMethod IN ('BANK','CHEQUE') THEN amount END), 0) AS bankCollected
-     FROM payments ${where}`,
-    where.params
-  );
-  return { payments: rows, summary, pagination };
 }
 
 export async function getPaymentById(db: Db, id: string) {

@@ -9,7 +9,6 @@ export const Colors = {
 
   primary: '#07505F',
   primaryLight: '#07505F',
-  primaryDark: '#04303C',
   primaryGlass: 'rgba(7, 80, 95, 0.12)',
 
   success: '#00583B',
@@ -24,9 +23,7 @@ export const Colors = {
   textPrimary: '#07262F',
   textSecondary: '#33464C',
   textMuted: '#4F636A',
-  textInverse: '#FFFFFF',
 
-  gold: '#FFC24A',
   onGold: '#2B1503',
   deep: '#04303C',
 };

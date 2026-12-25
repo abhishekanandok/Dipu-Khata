@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Switch, View, StyleSheet } from 'react-native';
 import { useCopy } from '../../i18n/useCopy';
 import { canUseFingerprint } from '../../store/lockStore';

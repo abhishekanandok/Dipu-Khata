@@ -428,7 +428,6 @@ test('bad input is refused with a readable message', async () => {
   await assert.rejects(bill(c, m, 0), /greater than 0/);
   await assert.rejects(bill(c, m, NaN), AppError);
   await assert.rejects(bill(c, m, 1, { discount: 10000 }), /Discount cannot be more/);
-  await assert.rejects(store.write((d) => materials.createCategory(d, { name: 'balu' })), /already exists/);
 });
 
 test('printed bill shows the real shop, leaves out blanks and escapes names', async () => {

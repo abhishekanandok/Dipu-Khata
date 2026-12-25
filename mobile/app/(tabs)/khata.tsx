@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -16,7 +16,6 @@ import { Colors, Spacing, BorderRadius } from '../../constants/theme';
 import { GlassHeader } from '../../components/glass/GlassHeader';
 import { GlassCard } from '../../components/glass/GlassCard';
 import { AmountDisplay } from '../../components/common/AmountDisplay';
-import { StatusBadge } from '../../components/common/StatusBadge';
 import { api } from '../../services/api';
 import { useTr } from '../../i18n/useTr';
 
@@ -30,7 +29,6 @@ export default function KhataTabScreen() {
 
   const {
     data,
-    isLoading,
     refetch,
     isRefetching,
   } = useQuery({
@@ -39,7 +37,6 @@ export default function KhataTabScreen() {
   });
 
   const customers = data?.data || [];
-  const summary = data?.meta || {};
 
   const filterOptions: Array<{ id: CustomerFilter; label: string }> = [
     { id: 'all', label: tr('All') },
@@ -251,10 +248,6 @@ const styles = StyleSheet.create({
   filterTextActive: {
     color: Colors.primary,
     fontWeight: '700',
-  },
-  filterHindiText: {
-    fontSize: 13,
-    opacity: 0.8,
   },
   listContent: {
     paddingBottom: 110,

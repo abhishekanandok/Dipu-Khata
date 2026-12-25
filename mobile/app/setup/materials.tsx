@@ -1,4 +1,4 @@
-import React, { useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import { StatusBar } from 'expo-status-bar';

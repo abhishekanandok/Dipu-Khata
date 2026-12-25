@@ -492,8 +492,6 @@ export const HINDI: Record<string, string> = {
   'Quantity must be at least 0.01': 'मात्रा कम से कम 0.01 लिखें',
   'This bill is cancelled. Record the payment without a bill.': 'यह बिल रद्द है। पैसा बिना बिल के जमा करें।',
   'This vehicle number is already registered': 'यह गाड़ी पहले से जुड़ी है',
-  'This expense is already cancelled': 'यह खर्च पहले से रद्द है',
-  'A category with this name already exists': 'इस नाम की किस्म पहले से है',
   'Payment not found': 'यह भुगतान नहीं मिला',
   'Material not found': 'यह माल नहीं मिला',
   'Customer not found': 'यह ग्राहक नहीं मिला',
@@ -504,15 +502,12 @@ export const HINDI: Record<string, string> = {
   'Bill not found for this customer': 'इस ग्राहक का यह बिल नहीं मिला',
   'Estimate not found': 'यह एस्टीमेट नहीं मिला',
   'Supplier not found': 'यह सप्लायर नहीं मिला',
-  'Expense not found': 'यह खर्च नहीं मिला',
   'Add at least one item': 'कम से कम एक सामान जोड़ें',
   'Amount must be greater than zero': 'रकम शून्य से ज़्यादा लिखें',
   'Buying rate cannot be negative': 'खरीद का रेट शून्य से कम नहीं हो सकता',
   'Purchase rate cannot be negative': 'खरीद का रेट शून्य से कम नहीं हो सकता',
   'Selling rate cannot be negative': 'बेचने का रेट शून्य से कम नहीं हो सकता',
   'Rate cannot be negative': 'रेट शून्य से कम नहीं हो सकता',
-  'Category name is required': 'किस्म का नाम लिखें',
-  'Category name must be at least 2 characters': 'किस्म का नाम कम से कम 2 अक्षर का लिखें',
   'Charges cannot be negative': 'खर्च शून्य से कम नहीं हो सकता',
   'Customer name must be at least 2 characters': 'ग्राहक का नाम कम से कम 2 अक्षर का लिखें',
   'Discount and transport cannot be negative': 'छूट और भाड़ा शून्य से कम नहीं हो सकते',
@@ -530,6 +525,8 @@ export const HINDI: Record<string, string> = {
   'Supplier name must be at least 2 characters': 'सप्लायर का नाम कम से कम 2 अक्षर का लिखें',
   'Unit is required': 'यूनिट चुनें',
   'GSTIN should be 15 letters and numbers, like 10ABCDE1234F1Z5': 'GSTIN में 15 अक्षर और अंक होते हैं, जैसे 10ABCDE1234F1Z5',
+
+  'Category name is required': 'किस्म का नाम लिखें',
 
   // Payment QR
   'Shop QR': 'दुकान का QR',

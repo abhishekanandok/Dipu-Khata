@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -17,7 +17,6 @@ import { GlassHeader } from '../../components/glass/GlassHeader';
 import { GlassCard } from '../../components/glass/GlassCard';
 import { GlassInput } from '../../components/glass/GlassInput';
 import { GlassButton } from '../../components/glass/GlassButton';
-import { formatCurrency, AmountDisplay } from '../../components/common/AmountDisplay';
 import { getErrorMessage } from '../../domain/errors';
 import { api } from '../../services/api';
 import { useTr } from '../../i18n/useTr';
@@ -40,7 +39,6 @@ export default function AddPurchaseScreen() {
   const [otherCharges, setOtherCharges] = useState('0');
   const [amountPaid, setAmountPaid] = useState('0');
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'BANK' | 'UPI' | 'CREDIT'>('CREDIT');
-  const [notes, setNotes] = useState('');
 
   const [items, setItems] = useState<PurchaseLineItem[]>([
     { materialId: '', materialName: '', quantity: '1', unit: 'BAG', rate: '0' },
@@ -166,7 +164,6 @@ export default function AddPurchaseScreen() {
         otherCharges: Math.round(otherRupees * 100),
         amountPaid: Math.round(paidRupees * 100),
         paymentMethod,
-        notes: notes.trim() || undefined,
       });
 
       router.back();

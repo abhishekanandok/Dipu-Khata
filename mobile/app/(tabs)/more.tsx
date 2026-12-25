@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   View,
   StyleSheet,
@@ -9,7 +8,7 @@ import { Text } from '../../components/common/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Spacing, BorderRadius } from '../../constants/theme';
+import { Colors, Spacing } from '../../constants/theme';
 import { GlassHeader } from '../../components/glass/GlassHeader';
 import { GlassCard } from '../../components/glass/GlassCard';
 import { Logo } from '../../components/common/Logo';
@@ -126,5 +125,4 @@ const styles = StyleSheet.create({
   itemIcon: { marginRight: 12 },
   itemTextContainer: { flex: 1 },
   itemLabel: { color: Colors.textPrimary, fontSize: 16, fontWeight: '500' },
-  itemHindi: { color: Colors.textMuted, fontSize: 13, marginTop: 1 },
 });

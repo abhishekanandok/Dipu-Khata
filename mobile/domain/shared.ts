@@ -16,7 +16,7 @@ export function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.outp
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A bare YYYY-MM-DD means that day on this phone, not midnight in London. */
-export function toDate(value: string | Date): Date {
+function toDate(value: string | Date): Date {
   const date =
     typeof value === 'string' && DATE_ONLY.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
   if (Number.isNaN(date.getTime())) throw new AppError('Please enter a valid date');

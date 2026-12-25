@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -42,7 +42,6 @@ export default function NewSaleScreen() {
   // Customer Selection State
   const [selectedCustomerId, setSelectedCustomerId] = useState(params.customerId || '');
   const [customerSearch, setCustomerSearch] = useState('');
-  const [showCustomerModal, setShowCustomerModal] = useState(false);
 
   // Quick Customer Creation Modal State
   const [showAddCustomerModal, setShowAddCustomerModal] = useState(false);

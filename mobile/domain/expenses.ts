@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import type { Db } from '../database/types';
-import { AppError } from './errors';
 import {
   dateInput,
   dayRange,
@@ -12,7 +11,6 @@ import {
   parse,
   PAYMENT_METHODS,
   selectPage,
-  update,
   Where,
   type PageQuery,
 } from './shared';
@@ -83,12 +81,4 @@ export async function getExpenses(db: Db, query: ExpenseQuery = {}) {
     },
     pagination,
   };
-}
-
-export async function cancelExpense(db: Db, id: string) {
-  const expense = await findById(db, 'expenses', id);
-  if (!expense) throw new AppError('Expense not found', 404);
-  if (expense.isCancelled) throw new AppError('This expense is already cancelled');
-  await update(db, 'expenses', id, { isCancelled: true });
-  return findById(db, 'expenses', id);
 }

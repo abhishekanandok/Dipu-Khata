@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { HeapKey } from '../constants/materials';
 import type { Language } from '../i18n/copy';
 
-export interface CustomMaterial {
+interface CustomMaterial {
   name: string;
   defaultUnit: string;
 }

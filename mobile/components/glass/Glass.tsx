@@ -1,4 +1,10 @@
-import React, { createContext, useContext, useState, type ComponentRef, type RefObject } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  type ComponentRef,
+  type RefObject,
+} from 'react';
 import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';

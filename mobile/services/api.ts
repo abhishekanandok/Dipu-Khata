@@ -45,7 +45,6 @@ export const api = {
   },
   getCustomerById: (id: string) => read((db) => customers.getCustomerById(db, id)),
   createCustomer: (data: unknown) => write((db) => customers.createCustomer(db, data)),
-  updateCustomer: (id: string, data: unknown) => write((db) => customers.updateCustomer(db, id, data)),
   getCustomerLedger: async (id: string, pageNumber = 1, limit?: number) => {
     const r = await read((db) => customers.getCustomerLedger(db, id, { page: pageNumber, limit }));
     return page(r.entries, r.pagination);
@@ -56,7 +55,6 @@ export const api = {
 
   // Materials
   getCategories: () => read(materials.getCategories),
-  createCategory: (data: unknown) => write((db) => materials.createCategory(db, data)),
   getMaterials: async (search?: string, category?: string, lowStockOnly?: boolean) => {
     const r = await read((db) =>
       materials.getMaterials(db, {
@@ -76,11 +74,6 @@ export const api = {
   // Suppliers and purchases
   getSuppliers: () => read(purchases.getSuppliers),
   createSupplier: (data: unknown) => write((db) => purchases.createSupplier(db, data)),
-  getPurchases: async (search?: string, supplierId?: string) => {
-    const r = await read((db) => purchases.getPurchases(db, { search, supplierId }));
-    return page(r.purchases, r.pagination);
-  },
-  getPurchaseById: (id: string) => read((db) => purchases.getPurchaseById(db, id)),
   createPurchase: (data: unknown) => write((db) => purchases.createPurchase(db, data)),
 
   // Bills and estimates
@@ -101,10 +94,6 @@ export const api = {
 
   // Payments and cash book
   createPayment: (data: unknown) => write((db) => payments.createPayment(db, data)),
-  getPayments: async (query?: payments.PaymentQuery) => {
-    const r = await read((db) => payments.getPayments(db, query));
-    return page({ payments: r.payments, summary: r.summary }, r.pagination);
-  },
   getPaymentById: (id: string) => read((db) => payments.getPaymentById(db, id)),
   getCashBook: (query?: Parameters<typeof payments.getCashBook>[1]) =>
     read((db) => payments.getCashBook(db, query)),
@@ -128,7 +117,6 @@ export const api = {
     return page({ expenses: r.expenses, summary: r.summary }, r.pagination);
   },
   createExpense: (data: unknown) => write((db) => expenses.createExpense(db, data)),
-  cancelExpense: (id: string) => write((db) => expenses.cancelExpense(db, id)),
 
   // Reports
   getSalesSummaryReport: (query?: reports.ReportQuery) => read((db) => reports.getSalesSummary(db, query)),

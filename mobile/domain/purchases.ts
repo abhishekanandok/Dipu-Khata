@@ -13,10 +13,7 @@ import {
   optionalText,
   parse,
   round2,
-  selectPage,
   update,
-  Where,
-  type PageQuery,
 } from './shared';
 
 const createSupplierSchema = z.object({
@@ -129,16 +126,7 @@ export async function createPurchase(db: Db, data: unknown) {
   return getPurchaseById(db, _id);
 }
 
-export async function getPurchases(db: Db, query: PageQuery & { search?: string; supplierId?: string } = {}) {
-  const where = new Where()
-    .search(['invoiceNumber', 'supplierName'], query.search)
-    .equals('supplierId', query.supplierId);
-  const { rows, pagination } = await selectPage(db, 'purchases', where, 'purchaseDate DESC, seq DESC', query);
-  const items = await childrenOf(db, 'purchase_items', 'purchaseId', rows.map((p) => p._id));
-  return { purchases: rows.map((p) => ({ ...p, items: items.get(p._id) })), pagination };
-}
-
-export async function getPurchaseById(db: Db, id: string) {
+async function getPurchaseById(db: Db, id: string) {
   const purchase = await findById(db, 'purchases', id);
   if (!purchase) throw new AppError('Purchase record not found', 404);
   const items = await childrenOf(db, 'purchase_items', 'purchaseId', [id]);

@@ -31,12 +31,6 @@ const alternativeUnits = z.array(
   z.object({ unit: z.string().min(1), conversionFactor: z.number().positive() })
 );
 
-const createCategorySchema = z.object({
-  name: z.string().trim().min(2, 'Category name must be at least 2 characters'),
-  hindiName: optionalText,
-  description: optionalText,
-});
-
 const createMaterialSchema = z.object({
   name: z.string().trim().min(2, 'Material name must be at least 2 characters'),
   hindiName: optionalText,
@@ -89,17 +83,6 @@ export async function seedCategories(db: Db): Promise<void> {
 
 export async function getCategories(db: Db) {
   return (await db.all('SELECT * FROM categories WHERE isActive = 1 ORDER BY name')).map(fromRow);
-}
-
-export async function createCategory(db: Db, data: unknown) {
-  const input = parse(createCategorySchema, data);
-  if (await db.get('SELECT 1 FROM categories WHERE name = ?', [input.name])) {
-    throw new AppError('A category with this name already exists', 409);
-  }
-  const timestamp = now();
-  const _id = db.newId();
-  await insert(db, 'categories', { _id, ...input, createdAt: timestamp, updatedAt: timestamp });
-  return findById(db, 'categories', _id);
 }
 
 export async function createMaterial(db: Db, data: unknown) {

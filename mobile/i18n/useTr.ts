@@ -20,5 +20,3 @@ export function useTr() {
     });
   }, [hindi]);
 }
-
-export type Tr = ReturnType<typeof useTr>;

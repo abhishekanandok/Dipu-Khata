@@ -6,7 +6,7 @@ import {
 import { Text } from './Text';
 import { Colors, BorderRadius } from '../../constants/theme';
 
-export type BadgeVariant = 'success' | 'danger' | 'warning' | 'info' | 'neutral';
+type BadgeVariant = 'success' | 'danger' | 'warning' | 'info' | 'neutral';
 
 interface StatusBadgeProps {
   label: string;

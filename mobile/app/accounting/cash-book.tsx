@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -270,7 +270,6 @@ const styles = StyleSheet.create({
   halfCard: { flex: 1, padding: Spacing.md },
   cardTopRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   boxTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
-  boxHindi: { color: Colors.textMuted, fontSize: 13, marginBottom: Spacing.sm },
   statLine: {
     flexDirection: 'row',
     justifyContent: 'space-between',

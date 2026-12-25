@@ -24,7 +24,7 @@ function shopContact(shop: ShopProfile): string {
 /**
  * Converts integer paise into Indian English words (e.g. Twelve Thousand Five Hundred Rupees Only).
  */
-export function numberToIndianWords(paise: number): string {
+function numberToIndianWords(paise: number): string {
   const rupees = Math.floor(Math.abs(paise) / 100);
   if (rupees === 0) return 'Zero Rupees Only';
 

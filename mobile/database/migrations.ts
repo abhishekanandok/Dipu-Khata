@@ -363,7 +363,7 @@ CREATE TRIGGER movement_no_delete BEFORE DELETE ON stock_movements
 
 const V2 = `ALTER TABLE shop_profile ADD COLUMN upiId TEXT;`;
 
-export const MIGRATIONS: string[] = [V1, V2];
+const MIGRATIONS: string[] = [V1, V2];
 
 export async function migrate(db: Db): Promise<void> {
   const row = await db.get<{ user_version: number }>('PRAGMA user_version');

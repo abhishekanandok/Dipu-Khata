@@ -28,14 +28,6 @@ const createCustomerSchema = z.object({
   openingBalanceType: z.enum(['RECEIVABLE', 'PAYABLE']).default('RECEIVABLE'),
 });
 
-const updateCustomerSchema = z.object({
-  name: name.optional(),
-  mobile: mobile.optional(),
-  village: z.string().trim().optional(),
-  address: z.string().trim().optional(),
-  notes: z.string().trim().optional(),
-});
-
 const adjustmentSchema = z.object({
   amount: z.coerce.number().min(1, 'Amount must be greater than zero'),
   type: z.enum(['DEBIT', 'CREDIT']),
@@ -141,14 +133,6 @@ export async function getCustomerById(db: Db, id: string) {
   const customer = await findById(db, 'customers', id);
   if (!customer?.isActive) throw new AppError('Customer not found', 404);
   return customer;
-}
-
-export async function updateCustomer(db: Db, id: string, data: unknown) {
-  const input = parse(updateCustomerSchema, data);
-  await getCustomerById(db, id);
-  const changes = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
-  await update(db, 'customers', id, { ...changes, updatedAt: now() });
-  return getCustomerById(db, id);
 }
 
 const ledgerRangeSchema = z.object({ startDate: dateInput, endDate: dateInput });
